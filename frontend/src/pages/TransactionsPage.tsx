@@ -25,16 +25,13 @@ export default function TransactionsPage() {
   const [contacts, setContacts] = useState<Contact[]>([]);
   const [rates, setRates] = useState<LatestRates | null>(null);
 
-  // Detail modal/drawer state
   const [selectedTx, setSelectedTx] = useState<Transaction | null>(null);
   const [receiptBlobUrl, setReceiptBlobUrl] = useState<string | null>(null);
 
-  // Mobile sheet toggles & desktop form toggle
   const [mobileNewOpen, setMobileNewOpen] = useState(() => searchParams.get('new') === '1');
   const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
   const [showDesktopForm, setShowDesktopForm] = useState(true);
 
-  // Form state
   const [type, setType] = useState<TransactionType>('EXPENSE');
   const [originalAmount, setOriginalAmount] = useState('');
   const [originalCurrency, setOriginalCurrency] = useState<Currency>('USD');
@@ -47,7 +44,6 @@ export default function TransactionsPage() {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  // Filters
   const [search, setSearch] = useState('');
   const [filterType, setFilterType] = useState('');
   const [filterCurrency, setFilterCurrency] = useState('');
@@ -196,29 +192,29 @@ export default function TransactionsPage() {
   const summary = response?.summary;
 
   return (
-    <div className="space-y-4 md:space-y-6">
+    <div className="space-y-5 md:space-y-6">
       {/* Desktop Header */}
       <div className="hidden flex-wrap items-center justify-between gap-4 md:flex">
         <div>
-          <h1 className="text-xl font-semibold text-stone-900 dark:text-white">
+          <h1 className="text-xl font-bold text-slate-800 dark:text-white">
             Movimientos e Historial
           </h1>
-          <p className="text-sm text-stone-500 dark:text-stone-400">
+          <p className="text-sm text-slate-500 dark:text-slate-400">
             Registra gastos e ingresos con anclaje histórico en USD y Bs. a la tasa del día.
           </p>
         </div>
-        <div className="flex flex-wrap gap-2">
+        <div className="flex flex-wrap gap-3">
           <button
             onClick={handleExportCsv}
             disabled={!response?.data.length}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-stone-300 bg-white px-3.5 py-2 text-sm font-medium text-stone-800 hover:bg-stone-100 disabled:opacity-50 dark:border-stone-700 dark:bg-stone-900 dark:text-stone-100 dark:hover:bg-stone-800"
+            className="neu-btn inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-sm font-medium text-slate-700 disabled:opacity-50 dark:text-slate-200"
           >
             <Download className="h-4 w-4" />
             Exportar CSV
           </button>
           <button
             onClick={() => setShowDesktopForm((v) => !v)}
-            className="inline-flex items-center gap-1.5 rounded-lg bg-stone-900 px-3.5 py-2 text-sm font-medium text-stone-50 hover:bg-stone-800 dark:bg-stone-100 dark:text-stone-950 dark:hover:bg-white"
+            className="neu-btn-primary inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-sm font-semibold"
           >
             {showDesktopForm ? <X className="h-4 w-4" /> : <Plus className="h-4 w-4" />}
             {showDesktopForm ? 'Ocultar formulario' : 'Nuevo movimiento'}
@@ -227,46 +223,46 @@ export default function TransactionsPage() {
       </div>
 
       {/* Mobile Compact Summary + Action Row */}
-      <section className="space-y-3 md:hidden">
-        <div className="grid grid-cols-3 gap-2 rounded-2xl border border-stone-200 bg-white p-3 dark:border-stone-800 dark:bg-stone-900/60">
+      <section className="space-y-3.5 md:hidden">
+        <div className="neu-card grid grid-cols-3 gap-2 rounded-2xl p-3.5">
           <div>
-            <p className="text-[10px] text-stone-500">Ingresos</p>
-            <p className="tabular-nums text-sm font-semibold text-emerald-700 dark:text-emerald-400">
+            <p className="text-[10px] text-slate-500">Ingresos</p>
+            <p className="tabular-nums text-sm font-bold text-emerald-700 dark:text-emerald-400">
               {formatMoney(summary?.totalIncomeUsd ?? 0, 'USD')}
             </p>
           </div>
           <div>
-            <p className="text-[10px] text-stone-500">Gastos</p>
-            <p className="tabular-nums text-sm font-semibold text-rose-700 dark:text-rose-400">
+            <p className="text-[10px] text-slate-500">Gastos</p>
+            <p className="tabular-nums text-sm font-bold text-rose-600 dark:text-rose-400">
               {formatMoney(summary?.totalExpenseUsd ?? 0, 'USD')}
             </p>
           </div>
           <div className="text-right">
-            <p className="text-[10px] text-stone-500">Neto</p>
-            <p className="tabular-nums text-sm font-semibold text-stone-900 dark:text-white">
+            <p className="text-[10px] text-slate-500">Neto</p>
+            <p className="tabular-nums text-sm font-bold text-slate-900 dark:text-white">
               {formatMoney(summary?.netUsd ?? 0, 'USD')}
             </p>
           </div>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2.5">
           <div className="relative flex-1">
-            <Search className="pointer-events-none absolute top-3 left-3 h-4 w-4 text-stone-400" />
+            <Search className="pointer-events-none absolute top-3 left-3.5 h-4 w-4 text-slate-400" />
             <input
               type="text"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Buscar movimiento..."
-              className="h-10 w-full rounded-xl border border-stone-300 bg-white pr-3 pl-9 text-sm text-stone-900 outline-none dark:border-stone-800 dark:bg-stone-900 dark:text-white"
+              className="neu-input h-10 w-full rounded-xl pr-3 pl-9 text-sm"
             />
           </div>
           <button
             type="button"
             onClick={() => setMobileFiltersOpen((v) => !v)}
-            className={`relative flex h-10 items-center gap-1.5 rounded-xl border px-3 text-xs font-medium ${
+            className={`flex h-10 items-center gap-1.5 rounded-xl px-3 text-xs font-semibold ${
               activeFiltersCount > 0
-                ? 'border-stone-900 bg-stone-900 text-white dark:border-stone-100 dark:bg-stone-100 dark:text-stone-950'
-                : 'border-stone-300 bg-white text-stone-700 dark:border-stone-800 dark:bg-stone-900 dark:text-stone-300'
+                ? 'neu-inset text-slate-900 dark:text-white'
+                : 'neu-btn text-slate-700 dark:text-slate-200'
             }`}
           >
             <SlidersHorizontal className="h-4 w-4" />
@@ -275,7 +271,7 @@ export default function TransactionsPage() {
           <button
             type="button"
             onClick={() => setMobileNewOpen(true)}
-            className="flex h-10 items-center gap-1 rounded-xl bg-stone-900 px-3.5 text-xs font-semibold text-white dark:bg-stone-100 dark:text-stone-950"
+            className="neu-btn-primary flex h-10 items-center gap-1 rounded-xl px-3.5 text-xs font-semibold"
           >
             <Plus className="h-4 w-4" />
             Nuevo
@@ -283,12 +279,12 @@ export default function TransactionsPage() {
         </div>
 
         {mobileFiltersOpen && (
-          <div className="space-y-2.5 rounded-2xl border border-stone-200 bg-white p-3.5 dark:border-stone-800 dark:bg-stone-900">
-            <div className="grid grid-cols-2 gap-2">
+          <div className="neu-card space-y-2.5 rounded-2xl p-4">
+            <div className="grid grid-cols-2 gap-2.5">
               <select
                 value={filterType}
                 onChange={(e) => setFilterType(e.target.value)}
-                className="h-10 rounded-xl border border-stone-300 bg-white px-3 text-sm text-stone-900 dark:border-stone-800 dark:bg-stone-950 dark:text-white"
+                className="neu-input h-10 rounded-xl px-3 text-sm"
               >
                 <option value="">Todos los tipos</option>
                 <option value="EXPENSE">Gastos</option>
@@ -297,7 +293,7 @@ export default function TransactionsPage() {
               <select
                 value={filterCurrency}
                 onChange={(e) => setFilterCurrency(e.target.value)}
-                className="h-10 rounded-xl border border-stone-300 bg-white px-3 text-sm text-stone-900 dark:border-stone-800 dark:bg-stone-950 dark:text-white"
+                className="neu-input h-10 rounded-xl px-3 text-sm"
               >
                 <option value="">Todas monedas</option>
                 <option value="USD">USD</option>
@@ -309,7 +305,7 @@ export default function TransactionsPage() {
             <select
               value={filterContactId}
               onChange={(e) => setFilterContactId(e.target.value)}
-              className="h-10 w-full rounded-xl border border-stone-300 bg-white px-3 text-sm text-stone-900 dark:border-stone-800 dark:bg-stone-950 dark:text-white"
+              className="neu-input h-10 w-full rounded-xl px-3 text-sm"
             >
               <option value="">Todos los contactos</option>
               {contacts.map((c) => (
@@ -318,18 +314,18 @@ export default function TransactionsPage() {
                 </option>
               ))}
             </select>
-            <div className="grid grid-cols-2 gap-2">
+            <div className="grid grid-cols-2 gap-2.5">
               <input
                 type="date"
                 value={filterFrom}
                 onChange={(e) => setFilterFrom(e.target.value)}
-                className="h-10 rounded-xl border border-stone-300 bg-white px-2.5 text-xs text-stone-900 dark:border-stone-800 dark:bg-stone-950 dark:text-white"
+                className="neu-input h-10 rounded-xl px-2.5 text-xs"
               />
               <input
                 type="date"
                 value={filterTo}
                 onChange={(e) => setFilterTo(e.target.value)}
-                className="h-10 rounded-xl border border-stone-300 bg-white px-2.5 text-xs text-stone-900 dark:border-stone-800 dark:bg-stone-950 dark:text-white"
+                className="neu-input h-10 rounded-xl px-2.5 text-xs"
               />
             </div>
             <div className="flex justify-between pt-1">
@@ -337,7 +333,7 @@ export default function TransactionsPage() {
                 type="button"
                 onClick={handleExportCsv}
                 disabled={!response?.data.length}
-                className="inline-flex items-center gap-1.5 text-xs font-medium text-stone-600 dark:text-stone-300"
+                className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-600 dark:text-slate-300"
               >
                 <Download className="h-3.5 w-3.5" />
                 Exportar CSV
@@ -345,7 +341,7 @@ export default function TransactionsPage() {
               <button
                 type="button"
                 onClick={clearFilters}
-                className="text-xs font-medium text-rose-600 dark:text-rose-400"
+                className="text-xs font-semibold text-rose-600 dark:text-rose-400"
               >
                 Limpiar filtros
               </button>
@@ -355,31 +351,31 @@ export default function TransactionsPage() {
       </section>
 
       {/* Desktop Summary Cards */}
-      <section className="hidden gap-4 md:grid md:grid-cols-3">
-        <div className="rounded-xl border border-stone-200 bg-white p-4 dark:border-stone-800 dark:bg-stone-900/60">
-          <p className="text-xs text-stone-500 dark:text-stone-400">Ingresos (filtro actual)</p>
-          <p className="tabular-nums mt-1 text-xl font-semibold text-emerald-700 dark:text-emerald-400">
+      <section className="hidden gap-5 md:grid md:grid-cols-3">
+        <div className="neu-card rounded-2xl p-4">
+          <p className="text-xs text-slate-500">Ingresos (filtro actual)</p>
+          <p className="tabular-nums mt-1 text-xl font-bold text-emerald-700 dark:text-emerald-400">
             {formatMoney(summary?.totalIncomeUsd ?? 0, 'USD')}
           </p>
-          <p className="tabular-nums mt-0.5 text-xs text-stone-500">
+          <p className="tabular-nums mt-0.5 text-xs text-slate-500">
             {formatMoney(summary?.totalIncomeVes ?? 0, 'VES')}
           </p>
         </div>
-        <div className="rounded-xl border border-stone-200 bg-white p-4 dark:border-stone-800 dark:bg-stone-900/60">
-          <p className="text-xs text-stone-500 dark:text-stone-400">Gastos (filtro actual)</p>
-          <p className="tabular-nums mt-1 text-xl font-semibold text-rose-700 dark:text-rose-400">
+        <div className="neu-card rounded-2xl p-4">
+          <p className="text-xs text-slate-500">Gastos (filtro actual)</p>
+          <p className="tabular-nums mt-1 text-xl font-bold text-rose-600 dark:text-rose-400">
             {formatMoney(summary?.totalExpenseUsd ?? 0, 'USD')}
           </p>
-          <p className="tabular-nums mt-0.5 text-xs text-stone-500">
+          <p className="tabular-nums mt-0.5 text-xs text-slate-500">
             {formatMoney(summary?.totalExpenseVes ?? 0, 'VES')}
           </p>
         </div>
-        <div className="rounded-xl border border-stone-200 bg-white p-4 dark:border-stone-800 dark:bg-stone-900/60">
-          <p className="text-xs text-stone-500 dark:text-stone-400">Balance neto</p>
-          <p className="tabular-nums mt-1 text-xl font-semibold text-stone-900 dark:text-white">
+        <div className="neu-card rounded-2xl p-4">
+          <p className="text-xs text-slate-500">Balance neto</p>
+          <p className="tabular-nums mt-1 text-xl font-bold text-slate-900 dark:text-white">
             {formatMoney(summary?.netUsd ?? 0, 'USD')}
           </p>
-          <p className="tabular-nums mt-0.5 text-xs text-stone-500">
+          <p className="tabular-nums mt-0.5 text-xs text-slate-500">
             {formatMoney(summary?.netVes ?? 0, 'VES')}
           </p>
         </div>
@@ -387,22 +383,19 @@ export default function TransactionsPage() {
 
       {/* Desktop New Transaction Form */}
       {showDesktopForm && (
-        <form
-          onSubmit={handleSubmit}
-          className="hidden space-y-4 rounded-xl border border-stone-200 bg-white p-5 dark:border-stone-800 dark:bg-stone-900/60 md:block"
-        >
+        <form onSubmit={handleSubmit} className="neu-card hidden space-y-4 rounded-3xl p-5 md:block">
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="inline-flex rounded-lg border border-stone-200 bg-stone-100 p-1 text-xs dark:border-stone-800 dark:bg-stone-950">
+            <div className="neu-inset inline-flex rounded-xl p-1 text-xs">
               <button
                 type="button"
                 onClick={() => {
                   setType('EXPENSE');
                   setCategoryId('');
                 }}
-                className={`rounded-md px-3.5 py-1.5 font-medium ${
+                className={`rounded-lg px-4 py-1.5 font-semibold ${
                   type === 'EXPENSE'
-                    ? 'bg-white text-stone-900 shadow-xs dark:bg-stone-800 dark:text-white'
-                    : 'text-stone-500 dark:text-stone-400'
+                    ? 'neu-card-sm text-slate-900 dark:text-white'
+                    : 'text-slate-500'
                 }`}
               >
                 Gasto
@@ -413,10 +406,10 @@ export default function TransactionsPage() {
                   setType('INCOME');
                   setCategoryId('');
                 }}
-                className={`rounded-md px-3.5 py-1.5 font-medium ${
+                className={`rounded-lg px-4 py-1.5 font-semibold ${
                   type === 'INCOME'
-                    ? 'bg-white text-stone-900 shadow-xs dark:bg-stone-800 dark:text-white'
-                    : 'text-stone-500 dark:text-stone-400'
+                    ? 'neu-card-sm text-slate-900 dark:text-white'
+                    : 'text-slate-500'
                 }`}
               >
                 Ingreso
@@ -424,11 +417,11 @@ export default function TransactionsPage() {
             </div>
 
             {preview && (
-              <div className="tabular-nums flex flex-wrap items-center gap-3 rounded-lg border border-stone-200 bg-stone-50 px-3 py-1.5 text-xs text-stone-700 dark:border-stone-800 dark:bg-stone-950 dark:text-stone-300">
+              <div className="neu-inset-sm tabular-nums flex flex-wrap items-center gap-3 rounded-xl px-3.5 py-1.5 text-xs text-slate-700 dark:text-slate-300">
                 <span>Anclado: {formatMoney(preview.usd, 'USD')}</span>
-                <span className="text-stone-400">|</span>
+                <span className="text-slate-400">|</span>
                 <span>{formatMoney(preview.ves, 'VES')}</span>
-                <span className="text-stone-500">(Tasa {preview.rateUsed.toFixed(2)})</span>
+                <span className="text-slate-500">(Tasa {preview.rateUsed.toFixed(2)})</span>
               </div>
             )}
           </div>
@@ -442,12 +435,12 @@ export default function TransactionsPage() {
               value={originalAmount}
               onChange={(e) => setOriginalAmount(e.target.value)}
               placeholder="Monto"
-              className="rounded-lg border border-stone-300 bg-white px-3 py-2 text-sm text-stone-900 outline-none focus:border-stone-500 dark:border-stone-800 dark:bg-stone-950 dark:text-white"
+              className="neu-input h-10 rounded-xl px-3 text-sm"
             />
             <select
               value={originalCurrency}
               onChange={(e) => setOriginalCurrency(e.target.value as Currency)}
-              className="rounded-lg border border-stone-300 bg-white px-3 py-2 text-sm text-stone-900 outline-none focus:border-stone-500 dark:border-stone-800 dark:bg-stone-950 dark:text-white"
+              className="neu-input h-10 rounded-xl px-3 text-sm"
             >
               <option value="USD">USD ($)</option>
               <option value="VES">VES (Bs.)</option>
@@ -459,12 +452,12 @@ export default function TransactionsPage() {
               required
               value={transactionDate}
               onChange={(e) => setTransactionDate(e.target.value)}
-              className="rounded-lg border border-stone-300 bg-white px-3 py-2 text-sm text-stone-900 outline-none focus:border-stone-500 dark:border-stone-800 dark:bg-stone-950 dark:text-white"
+              className="neu-input h-10 rounded-xl px-3 text-sm"
             />
             <select
               value={accountId}
               onChange={(e) => setAccountId(e.target.value)}
-              className="rounded-lg border border-stone-300 bg-white px-3 py-2 text-sm text-stone-900 outline-none focus:border-stone-500 dark:border-stone-800 dark:bg-stone-950 dark:text-white"
+              className="neu-input h-10 rounded-xl px-3 text-sm"
             >
               <option value="">Cuenta (opcional)</option>
               {accounts.map((a) => (
@@ -476,7 +469,7 @@ export default function TransactionsPage() {
             <select
               value={categoryId}
               onChange={(e) => setCategoryId(e.target.value)}
-              className="rounded-lg border border-stone-300 bg-white px-3 py-2 text-sm text-stone-900 outline-none focus:border-stone-500 dark:border-stone-800 dark:bg-stone-950 dark:text-white"
+              className="neu-input h-10 rounded-xl px-3 text-sm"
             >
               <option value="">Categoría (opcional)</option>
               {filteredCategories.map((c) => (
@@ -488,7 +481,7 @@ export default function TransactionsPage() {
             <select
               value={contactId}
               onChange={(e) => setContactId(e.target.value)}
-              className="rounded-lg border border-stone-300 bg-white px-3 py-2 text-sm text-stone-900 outline-none focus:border-stone-500 dark:border-stone-800 dark:bg-stone-950 dark:text-white"
+              className="neu-input h-10 rounded-xl px-3 text-sm"
             >
               <option value="">Contacto / Empresa</option>
               {contacts.map((c) => (
@@ -502,7 +495,7 @@ export default function TransactionsPage() {
               value={description}
               onChange={(e) => setDescription(e.target.value)}
               placeholder="Descripción o concepto..."
-              className="rounded-lg border border-stone-300 bg-white px-3 py-2 text-sm text-stone-900 outline-none focus:border-stone-500 dark:border-stone-800 dark:bg-stone-950 dark:text-white lg:col-span-2 xl:col-span-4"
+              className="neu-input h-10 rounded-xl px-3 text-sm lg:col-span-2 xl:col-span-4"
             />
             <input
               type="number"
@@ -511,12 +504,12 @@ export default function TransactionsPage() {
               value={manualRate}
               onChange={(e) => setManualRate(e.target.value)}
               placeholder="Tasa manual (opcional)"
-              className="rounded-lg border border-stone-300 bg-white px-3 py-2 text-sm text-stone-900 outline-none focus:border-stone-500 dark:border-stone-800 dark:bg-stone-950 dark:text-white"
+              className="neu-input h-10 rounded-xl px-3 text-sm"
             />
             <button
               type="submit"
               disabled={saving}
-              className="rounded-lg bg-stone-900 px-4 py-2 text-sm font-medium text-stone-50 hover:bg-stone-800 disabled:opacity-60 dark:bg-stone-100 dark:text-stone-950 dark:hover:bg-white"
+              className="neu-btn-primary h-10 rounded-xl px-4 text-sm font-semibold disabled:opacity-60"
             >
               {saving ? 'Guardando...' : 'Guardar movimiento'}
             </button>
@@ -526,21 +519,21 @@ export default function TransactionsPage() {
       )}
 
       {/* Desktop Filters */}
-      <section className="hidden gap-3 rounded-xl border border-stone-200 bg-white p-4 dark:border-stone-800 dark:bg-stone-900/40 md:grid md:grid-cols-3 lg:grid-cols-6 xl:grid-cols-7">
+      <section className="neu-card-sm hidden gap-3 rounded-2xl p-4 md:grid md:grid-cols-3 lg:grid-cols-6 xl:grid-cols-7">
         <div className="relative md:col-span-2">
-          <Search className="pointer-events-none absolute top-2.5 left-3 h-4 w-4 text-stone-400" />
+          <Search className="pointer-events-none absolute top-3 left-3.5 h-4 w-4 text-slate-400" />
           <input
             type="text"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Buscar descripción, contacto, producto..."
-            className="w-full rounded-lg border border-stone-300 bg-white py-2 pr-3 pl-9 text-sm text-stone-900 outline-none focus:border-stone-500 dark:border-stone-800 dark:bg-stone-950 dark:text-white"
+            className="neu-input h-10 w-full rounded-xl pr-3 pl-9 text-sm"
           />
         </div>
         <select
           value={filterType}
           onChange={(e) => setFilterType(e.target.value)}
-          className="rounded-lg border border-stone-300 bg-white px-3 py-2 text-sm text-stone-900 outline-none focus:border-stone-500 dark:border-stone-800 dark:bg-stone-950 dark:text-white"
+          className="neu-input h-10 rounded-xl px-3 text-sm"
         >
           <option value="">Todos los tipos</option>
           <option value="EXPENSE">Gastos</option>
@@ -549,7 +542,7 @@ export default function TransactionsPage() {
         <select
           value={filterCurrency}
           onChange={(e) => setFilterCurrency(e.target.value)}
-          className="rounded-lg border border-stone-300 bg-white px-3 py-2 text-sm text-stone-900 outline-none focus:border-stone-500 dark:border-stone-800 dark:bg-stone-950 dark:text-white"
+          className="neu-input h-10 rounded-xl px-3 text-sm"
         >
           <option value="">Todas las monedas</option>
           <option value="USD">USD</option>
@@ -560,7 +553,7 @@ export default function TransactionsPage() {
         <select
           value={filterContactId}
           onChange={(e) => setFilterContactId(e.target.value)}
-          className="rounded-lg border border-stone-300 bg-white px-3 py-2 text-sm text-stone-900 outline-none focus:border-stone-500 dark:border-stone-800 dark:bg-stone-950 dark:text-white"
+          className="neu-input h-10 rounded-xl px-3 text-sm"
         >
           <option value="">Todos los contactos</option>
           {contacts.map((c) => (
@@ -574,28 +567,28 @@ export default function TransactionsPage() {
             type="date"
             value={filterFrom}
             onChange={(e) => setFilterFrom(e.target.value)}
-            className="w-full rounded-lg border border-stone-300 bg-white px-2.5 py-2 text-xs text-stone-900 outline-none dark:border-stone-800 dark:bg-stone-950 dark:text-white"
+            className="neu-input h-10 w-full rounded-xl px-2.5 text-xs"
           />
           <input
             type="date"
             value={filterTo}
             onChange={(e) => setFilterTo(e.target.value)}
-            className="w-full rounded-lg border border-stone-300 bg-white px-2.5 py-2 text-xs text-stone-900 outline-none dark:border-stone-800 dark:bg-stone-950 dark:text-white"
+            className="neu-input h-10 w-full rounded-xl px-2.5 text-xs"
           />
           <button
             type="button"
             onClick={clearFilters}
-            className="rounded-lg border border-stone-300 px-2.5 text-xs text-stone-600 hover:bg-stone-100 dark:border-stone-800 dark:text-stone-400 dark:hover:bg-stone-800"
+            className="neu-btn rounded-xl px-3 text-xs font-medium text-slate-600 dark:text-slate-300"
           >
             Limpiar
           </button>
         </div>
       </section>
 
-      {/* Mobile Bank-Style Feed List */}
-      <section className="space-y-2 md:hidden">
+      {/* Mobile Feed List */}
+      <section className="space-y-3 md:hidden">
         {!response || response.data.length === 0 ? (
-          <div className="rounded-2xl border border-stone-200 bg-white p-8 text-center text-xs text-stone-500 dark:border-stone-800 dark:bg-stone-900/50">
+          <div className="neu-inset rounded-2xl p-8 text-center text-xs text-slate-500">
             No hay movimientos registrados con estos filtros.
           </div>
         ) : (
@@ -604,20 +597,20 @@ export default function TransactionsPage() {
               key={tx.id}
               type="button"
               onClick={() => setSelectedTx(tx)}
-              className="flex w-full items-center justify-between gap-3 rounded-2xl border border-stone-200 bg-white px-4 py-3.5 text-left active:scale-[0.99] dark:border-stone-800 dark:bg-stone-900/60"
+              className="neu-card-sm flex w-full items-center justify-between gap-3 rounded-2xl px-4 py-3.5 text-left active:scale-[0.99]"
             >
               <div className="min-w-0 flex-1">
                 <div className="flex items-center gap-1.5">
-                  <p className="truncate text-sm font-semibold text-stone-900 dark:text-white">
+                  <p className="truncate text-sm font-semibold text-slate-800 dark:text-white">
                     {tx.description || (tx.type === 'INCOME' ? 'Ingreso' : 'Gasto')}
                   </p>
                   {tx.createdViaAi && (
-                    <span className="shrink-0 rounded bg-stone-200 px-1.5 py-0.5 text-[10px] font-medium text-stone-700 dark:bg-stone-800 dark:text-stone-300">
+                    <span className="neu-inset-sm shrink-0 rounded-md px-1.5 py-0.5 text-[10px] font-bold text-slate-600 dark:text-slate-300">
                       IA
                     </span>
                   )}
                 </div>
-                <p className="mt-0.5 truncate text-xs text-stone-500">
+                <p className="mt-0.5 truncate text-xs text-slate-500">
                   {tx.transactionDate.slice(0, 10)}
                   {tx.contact ? ` · ${tx.contact.name}` : ''}
                   {tx.category ? ` · ${tx.category.name}` : ''}
@@ -626,16 +619,16 @@ export default function TransactionsPage() {
 
               <div className="tabular-nums shrink-0 text-right">
                 <p
-                  className={`text-sm font-semibold ${
+                  className={`text-sm font-bold ${
                     tx.type === 'INCOME'
                       ? 'text-emerald-700 dark:text-emerald-400'
-                      : 'text-stone-900 dark:text-white'
+                      : 'text-slate-900 dark:text-white'
                   }`}
                 >
                   {tx.type === 'INCOME' ? '+' : '-'}
                   {formatMoney(tx.amountUsd, 'USD')}
                 </p>
-                <p className="text-[11px] text-stone-500">{formatMoney(tx.amountVes, 'VES')}</p>
+                <p className="text-[11px] text-slate-500">{formatMoney(tx.amountVes, 'VES')}</p>
               </div>
             </button>
           ))
@@ -645,12 +638,12 @@ export default function TransactionsPage() {
       {/* Desktop History Table + Side Detail Drawer */}
       <div className="hidden gap-6 md:grid lg:grid-cols-3">
         <div
-          className={`overflow-x-auto rounded-xl border border-stone-200 bg-white dark:border-stone-800 dark:bg-stone-900/50 ${
+          className={`neu-card overflow-x-auto rounded-3xl p-2 ${
             selectedTx ? 'lg:col-span-2' : 'lg:col-span-3'
           }`}
         >
           <table className="w-full text-left text-sm">
-            <thead className="border-b border-stone-200 bg-stone-50 text-xs uppercase text-stone-500 dark:border-stone-800 dark:bg-stone-900 dark:text-stone-400">
+            <thead className="border-b neu-divider text-xs uppercase text-slate-500">
               <tr>
                 <th className="px-4 py-3">Fecha</th>
                 <th className="px-4 py-3">Concepto / Contacto</th>
@@ -660,10 +653,10 @@ export default function TransactionsPage() {
                 <th className="px-4 py-3 text-right">Acciones</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-stone-100 dark:divide-stone-800/70">
+            <tbody className="divide-y neu-divider">
               {!response || response.data.length === 0 ? (
                 <tr>
-                  <td colSpan={6} className="px-4 py-8 text-center text-xs text-stone-500">
+                  <td colSpan={6} className="px-4 py-8 text-center text-xs text-slate-500">
                     No hay movimientos registrados con estos filtros.
                   </td>
                 </tr>
@@ -672,31 +665,31 @@ export default function TransactionsPage() {
                   <tr
                     key={tx.id}
                     onClick={() => setSelectedTx(tx)}
-                    className={`cursor-pointer transition hover:bg-stone-50 dark:hover:bg-stone-900/80 ${
-                      selectedTx?.id === tx.id ? 'bg-stone-100/70 dark:bg-stone-800/50' : ''
+                    className={`cursor-pointer transition ${
+                      selectedTx?.id === tx.id ? 'bg-slate-400/10' : 'hover:bg-slate-400/5'
                     }`}
                   >
-                    <td className="tabular-nums whitespace-nowrap px-4 py-3 text-xs text-stone-500">
+                    <td className="tabular-nums whitespace-nowrap px-4 py-3 text-xs text-slate-500">
                       {tx.transactionDate.slice(0, 10)}
                     </td>
                     <td className="px-4 py-3">
                       <div className="flex items-center gap-2">
-                        <p className="font-medium text-stone-900 dark:text-white">
+                        <p className="font-semibold text-slate-800 dark:text-white">
                           {tx.description || (tx.type === 'INCOME' ? 'Ingreso' : 'Gasto')}
                         </p>
                         {tx.createdViaAi && (
-                          <span className="rounded bg-stone-200 px-1.5 py-0.5 text-[10px] font-medium text-stone-700 dark:bg-stone-800 dark:text-stone-300">
+                          <span className="neu-inset-sm rounded px-1.5 py-0.5 text-[10px] font-bold text-slate-600 dark:text-slate-300">
                             IA
                           </span>
                         )}
                       </div>
-                      <p className="text-xs text-stone-500">
+                      <p className="text-xs text-slate-500">
                         {tx.contact ? tx.contact.name : 'Sin contacto'}
                         {tx.items && tx.items.length > 0 ? ` · ${tx.items.length} productos` : ''}
                       </p>
                     </td>
-                    <td className="px-4 py-3 text-xs text-stone-500">
-                      <p className="text-stone-800 dark:text-stone-200">
+                    <td className="px-4 py-3 text-xs text-slate-500">
+                      <p className="font-medium text-slate-700 dark:text-slate-200">
                         {tx.category?.name || 'Sin categoría'}
                       </p>
                       <p>{tx.account?.name || 'Sin cuenta'}</p>
@@ -705,8 +698,8 @@ export default function TransactionsPage() {
                       <span
                         className={
                           tx.type === 'INCOME'
-                            ? 'font-medium text-emerald-700 dark:text-emerald-400'
-                            : 'text-stone-700 dark:text-stone-300'
+                            ? 'font-semibold text-emerald-700 dark:text-emerald-400'
+                            : 'text-slate-700 dark:text-slate-300'
                         }
                       >
                         {tx.type === 'INCOME' ? '+' : '-'}
@@ -714,24 +707,24 @@ export default function TransactionsPage() {
                       </span>
                     </td>
                     <td className="tabular-nums whitespace-nowrap px-4 py-3 text-right">
-                      <p className="text-sm font-medium text-stone-900 dark:text-white">
+                      <p className="text-sm font-bold text-slate-900 dark:text-white">
                         {formatMoney(tx.amountUsd, 'USD')}
                       </p>
-                      <p className="text-[11px] text-stone-500">
+                      <p className="text-[11px] text-slate-500">
                         {formatMoney(tx.amountVes, 'VES')} · Tasa {tx.exchangeRateUsed.toFixed(2)}
                       </p>
                     </td>
                     <td className="px-4 py-3 text-right">
-                      <div className="inline-flex items-center gap-1">
+                      <div className="inline-flex items-center gap-1.5">
                         <button
                           onClick={(e) => {
                             e.stopPropagation();
                             setSelectedTx(tx);
                           }}
                           title="Ver detalle"
-                          className="rounded-md p-1.5 text-stone-400 hover:bg-stone-100 hover:text-stone-700 dark:hover:bg-stone-800 dark:hover:text-white"
+                          className="neu-btn rounded-lg p-1.5 text-slate-500 hover:text-slate-800 dark:hover:text-white"
                         >
-                          <Eye className="h-4 w-4" />
+                          <Eye className="h-3.5 w-3.5" />
                         </button>
                         <button
                           onClick={(e) => {
@@ -739,9 +732,9 @@ export default function TransactionsPage() {
                             void handleDelete(tx.id);
                           }}
                           title="Eliminar movimiento"
-                          className="rounded-md p-1.5 text-stone-400 hover:bg-stone-100 hover:text-rose-600 dark:hover:bg-stone-800 dark:hover:text-rose-400"
+                          className="neu-btn rounded-lg p-1.5 text-slate-500 hover:text-rose-600"
                         >
-                          <Trash2 className="h-4 w-4" />
+                          <Trash2 className="h-3.5 w-3.5" />
                         </button>
                       </div>
                     </td>
@@ -753,57 +746,58 @@ export default function TransactionsPage() {
         </div>
 
         {selectedTx && (
-          <aside className="space-y-4 rounded-xl border border-stone-200 bg-white p-5 dark:border-stone-800 dark:bg-stone-900/70">
-            <div className="flex items-start justify-between gap-2 border-b border-stone-200 pb-3 dark:border-stone-800">
+          <aside className="neu-card space-y-4 rounded-3xl p-5">
+            <div className="flex items-start justify-between gap-2 border-b neu-divider pb-3">
               <div>
-                <p className="text-xs text-stone-500">{selectedTx.transactionDate.slice(0, 10)}</p>
-                <h2 className="text-base font-semibold text-stone-900 dark:text-white">
+                <p className="text-xs text-slate-500">{selectedTx.transactionDate.slice(0, 10)}</p>
+                <h2 className="text-base font-bold text-slate-800 dark:text-white">
                   {selectedTx.description || 'Detalle de movimiento'}
                 </h2>
               </div>
               <button
                 onClick={() => setSelectedTx(null)}
-                className="rounded-md p-1 text-stone-400 hover:bg-stone-100 hover:text-stone-900 dark:hover:bg-stone-800 dark:hover:text-white"
+                className="neu-btn rounded-full p-1.5 text-slate-500"
               >
                 <X className="h-4 w-4" />
               </button>
             </div>
 
-            <div className="tabular-nums grid grid-cols-2 gap-3 rounded-lg border border-stone-200 bg-stone-50 p-3 text-xs dark:border-stone-800 dark:bg-stone-950">
+            <div className="neu-inset tabular-nums grid grid-cols-2 gap-3 rounded-2xl p-3.5 text-xs">
               <div>
-                <p className="text-stone-500">Anclado USD</p>
-                <p className="text-sm font-semibold text-stone-900 dark:text-white">
+                <p className="text-slate-500">Anclado USD</p>
+                <p className="text-sm font-bold text-slate-900 dark:text-white">
                   {formatMoney(selectedTx.amountUsd, 'USD')}
                 </p>
               </div>
               <div>
-                <p className="text-stone-500">Anclado Bs.</p>
-                <p className="text-sm font-semibold text-stone-900 dark:text-white">
+                <p className="text-slate-500">Anclado Bs.</p>
+                <p className="text-sm font-bold text-slate-900 dark:text-white">
                   {formatMoney(selectedTx.amountVes, 'VES')}
                 </p>
               </div>
-              <div className="col-span-2 text-[11px] text-stone-500">
+              <div className="col-span-2 text-[11px] text-slate-500">
                 Tasa aplicada: {selectedTx.exchangeRateUsed.toFixed(4)} ({selectedTx.rateSource})
               </div>
             </div>
 
             {selectedTx.items && selectedTx.items.length > 0 && (
               <div className="space-y-2">
-                <p className="text-xs font-medium text-stone-700 dark:text-stone-300">
+                <p className="text-xs font-semibold text-slate-700 dark:text-slate-300">
                   Desglose de productos ({selectedTx.items.length})
                 </p>
-                <div className="divide-y divide-stone-100 rounded-lg border border-stone-200 dark:divide-stone-800 dark:border-stone-800">
+                <div className="space-y-1.5">
                   {selectedTx.items.map((item) => (
-                    <div key={item.id} className="flex items-center justify-between px-3 py-2 text-xs">
+                    <div
+                      key={item.id}
+                      className="neu-card-sm flex items-center justify-between rounded-xl px-3 py-2 text-xs"
+                    >
                       <div>
-                        <p className="text-stone-900 dark:text-stone-100">{item.name}</p>
-                        <p className="text-[11px] text-stone-500">
+                        <p className="font-medium text-slate-800 dark:text-slate-100">{item.name}</p>
+                        <p className="text-[11px] text-slate-500">
                           {item.quantity} × {item.unitPrice.toFixed(2)}
                         </p>
                       </div>
-                      <span className="tabular-nums font-medium text-stone-900 dark:text-stone-100">
-                        {item.totalPrice.toFixed(2)}
-                      </span>
+                      <span className="tabular-nums font-semibold">{item.totalPrice.toFixed(2)}</span>
                     </div>
                   ))}
                 </div>
@@ -812,14 +806,14 @@ export default function TransactionsPage() {
 
             {receiptBlobUrl && (
               <div className="space-y-2">
-                <p className="text-xs font-medium text-stone-700 dark:text-stone-300">
+                <p className="text-xs font-semibold text-slate-700 dark:text-slate-300">
                   Recibo adjunto
                 </p>
-                <div className="overflow-hidden rounded-lg border border-stone-200 bg-stone-50 dark:border-stone-800 dark:bg-stone-950">
+                <div className="neu-inset overflow-hidden rounded-2xl p-2">
                   <img
                     src={receiptBlobUrl}
                     alt="Recibo adjunto"
-                    className="max-h-72 w-full object-contain"
+                    className="max-h-72 w-full rounded-xl object-contain"
                   />
                 </div>
               </div>
@@ -831,38 +825,38 @@ export default function TransactionsPage() {
       {/* Mobile New Transaction Bottom Sheet */}
       {mobileNewOpen && (
         <div
-          className="fixed inset-0 z-50 flex items-end bg-black/50 backdrop-blur-[1px] md:hidden"
+          className="fixed inset-0 z-50 flex items-end bg-black/45 backdrop-blur-[2px] md:hidden"
           onClick={() => setMobileNewOpen(false)}
         >
           <form
             onSubmit={handleSubmit}
             onClick={(e) => e.stopPropagation()}
-            className="safe-bottom max-h-[90vh] w-full space-y-3.5 overflow-y-auto rounded-t-2xl border-t border-stone-200 bg-white p-5 dark:border-stone-800 dark:bg-stone-900"
+            className="neu-card safe-bottom max-h-[90vh] w-full space-y-3.5 overflow-y-auto rounded-t-3xl p-5"
           >
             <div className="flex items-center justify-between">
-              <h2 className="text-base font-semibold text-stone-900 dark:text-white">
+              <h2 className="text-base font-bold text-slate-800 dark:text-white">
                 Nuevo movimiento
               </h2>
               <button
                 type="button"
                 onClick={() => setMobileNewOpen(false)}
-                className="flex h-8 w-8 items-center justify-center rounded-full bg-stone-100 text-stone-600 dark:bg-stone-800 dark:text-stone-300"
+                className="neu-btn flex h-8 w-8 items-center justify-center rounded-full text-slate-600 dark:text-slate-300"
               >
                 <X className="h-4 w-4" />
               </button>
             </div>
 
-            <div className="grid grid-cols-2 rounded-xl bg-stone-100 p-1 text-sm dark:bg-stone-950">
+            <div className="neu-inset grid grid-cols-2 rounded-2xl p-1 text-sm">
               <button
                 type="button"
                 onClick={() => {
                   setType('EXPENSE');
                   setCategoryId('');
                 }}
-                className={`rounded-lg py-2 font-medium ${
+                className={`rounded-xl py-2 font-semibold ${
                   type === 'EXPENSE'
-                    ? 'bg-white text-stone-900 shadow-xs dark:bg-stone-800 dark:text-white'
-                    : 'text-stone-500'
+                    ? 'neu-card-sm text-slate-900 dark:text-white'
+                    : 'text-slate-500'
                 }`}
               >
                 Gasto
@@ -873,26 +867,26 @@ export default function TransactionsPage() {
                   setType('INCOME');
                   setCategoryId('');
                 }}
-                className={`rounded-lg py-2 font-medium ${
+                className={`rounded-xl py-2 font-semibold ${
                   type === 'INCOME'
-                    ? 'bg-white text-stone-900 shadow-xs dark:bg-stone-800 dark:text-white'
-                    : 'text-stone-500'
+                    ? 'neu-card-sm text-slate-900 dark:text-white'
+                    : 'text-slate-500'
                 }`}
               >
                 Ingreso
               </button>
             </div>
 
-            <div className="grid grid-cols-4 gap-1.5">
+            <div className="grid grid-cols-4 gap-2">
               {CURRENCIES.map((c) => (
                 <button
                   key={c}
                   type="button"
                   onClick={() => setOriginalCurrency(c)}
-                  className={`min-h-[40px] rounded-xl border text-xs font-semibold ${
+                  className={`min-h-[40px] rounded-xl text-xs font-bold ${
                     originalCurrency === c
-                      ? 'border-stone-900 bg-stone-900 text-white dark:border-stone-100 dark:bg-stone-100 dark:text-stone-950'
-                      : 'border-stone-200 bg-stone-50 text-stone-600 dark:border-stone-800 dark:bg-stone-950 dark:text-stone-400'
+                      ? 'neu-inset text-slate-900 dark:text-white'
+                      : 'neu-btn text-slate-500'
                   }`}
                 >
                   {c}
@@ -910,19 +904,19 @@ export default function TransactionsPage() {
                 value={originalAmount}
                 onChange={(e) => setOriginalAmount(e.target.value)}
                 placeholder="Monto"
-                className="h-11 rounded-xl border border-stone-300 bg-white px-3.5 text-base font-medium text-stone-900 outline-none dark:border-stone-800 dark:bg-stone-950 dark:text-white"
+                className="neu-input h-11 rounded-xl px-3.5 text-base font-semibold"
               />
               <input
                 type="date"
                 required
                 value={transactionDate}
                 onChange={(e) => setTransactionDate(e.target.value)}
-                className="h-11 rounded-xl border border-stone-300 bg-white px-3 text-base text-stone-900 outline-none dark:border-stone-800 dark:bg-stone-950 dark:text-white"
+                className="neu-input h-11 rounded-xl px-3 text-base"
               />
             </div>
 
             {preview && (
-              <div className="tabular-nums rounded-xl border border-stone-200 bg-stone-50 px-3 py-2 text-xs text-stone-700 dark:border-stone-800 dark:bg-stone-950 dark:text-stone-300">
+              <div className="neu-inset-sm tabular-nums rounded-xl px-3.5 py-2 text-xs text-slate-600 dark:text-slate-300">
                 Anclado: <strong>{formatMoney(preview.usd, 'USD')}</strong> ·{' '}
                 {formatMoney(preview.ves, 'VES')}
               </div>
@@ -933,14 +927,14 @@ export default function TransactionsPage() {
               value={description}
               onChange={(e) => setDescription(e.target.value)}
               placeholder="Descripción o concepto..."
-              className="h-11 w-full rounded-xl border border-stone-300 bg-white px-3.5 text-base text-stone-900 outline-none dark:border-stone-800 dark:bg-stone-950 dark:text-white"
+              className="neu-input h-11 w-full rounded-xl px-3.5 text-base"
             />
 
             <div className="grid grid-cols-2 gap-2.5">
               <select
                 value={categoryId}
                 onChange={(e) => setCategoryId(e.target.value)}
-                className="h-11 rounded-xl border border-stone-300 bg-white px-3 text-sm text-stone-900 dark:border-stone-800 dark:bg-stone-950 dark:text-white"
+                className="neu-input h-11 rounded-xl px-3 text-sm"
               >
                 <option value="">Categoría</option>
                 {filteredCategories.map((c) => (
@@ -952,7 +946,7 @@ export default function TransactionsPage() {
               <select
                 value={accountId}
                 onChange={(e) => setAccountId(e.target.value)}
-                className="h-11 rounded-xl border border-stone-300 bg-white px-3 text-sm text-stone-900 dark:border-stone-800 dark:bg-stone-950 dark:text-white"
+                className="neu-input h-11 rounded-xl px-3 text-sm"
               >
                 <option value="">Cuenta</option>
                 {accounts.map((a) => (
@@ -967,7 +961,7 @@ export default function TransactionsPage() {
               <select
                 value={contactId}
                 onChange={(e) => setContactId(e.target.value)}
-                className="h-11 rounded-xl border border-stone-300 bg-white px-3 text-sm text-stone-900 dark:border-stone-800 dark:bg-stone-950 dark:text-white"
+                className="neu-input h-11 rounded-xl px-3 text-sm"
               >
                 <option value="">Contacto</option>
                 {contacts.map((c) => (
@@ -983,7 +977,7 @@ export default function TransactionsPage() {
                 value={manualRate}
                 onChange={(e) => setManualRate(e.target.value)}
                 placeholder="Tasa manual (opc.)"
-                className="h-11 rounded-xl border border-stone-300 bg-white px-3 text-sm text-stone-900 dark:border-stone-800 dark:bg-stone-950 dark:text-white"
+                className="neu-input h-11 rounded-xl px-3 text-sm"
               />
             </div>
 
@@ -992,7 +986,7 @@ export default function TransactionsPage() {
             <button
               type="submit"
               disabled={saving}
-              className="flex min-h-[48px] w-full items-center justify-center rounded-xl bg-stone-900 text-sm font-semibold text-white dark:bg-stone-100 dark:text-stone-950"
+              className="neu-btn-primary flex min-h-[48px] w-full items-center justify-center rounded-2xl text-sm font-semibold"
             >
               {saving ? 'Guardando...' : 'Guardar movimiento'}
             </button>
@@ -1003,46 +997,46 @@ export default function TransactionsPage() {
       {/* Mobile Transaction Detail Bottom Sheet */}
       {selectedTx && (
         <div
-          className="fixed inset-0 z-50 flex items-end bg-black/50 backdrop-blur-[1px] md:hidden"
+          className="fixed inset-0 z-50 flex items-end bg-black/45 backdrop-blur-[2px] md:hidden"
           onClick={() => setSelectedTx(null)}
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="safe-bottom max-h-[85vh] w-full space-y-4 overflow-y-auto rounded-t-2xl border-t border-stone-200 bg-white p-5 dark:border-stone-800 dark:bg-stone-900"
+            className="neu-card safe-bottom max-h-[85vh] w-full space-y-4 overflow-y-auto rounded-t-3xl p-5"
           >
             <div className="flex items-start justify-between gap-2">
               <div>
-                <p className="text-xs text-stone-500">{selectedTx.transactionDate.slice(0, 10)}</p>
-                <h2 className="text-base font-semibold text-stone-900 dark:text-white">
+                <p className="text-xs text-slate-500">{selectedTx.transactionDate.slice(0, 10)}</p>
+                <h2 className="text-base font-bold text-slate-800 dark:text-white">
                   {selectedTx.description || 'Detalle de movimiento'}
                 </h2>
-                <p className="text-xs text-stone-500">
+                <p className="text-xs text-slate-500">
                   {selectedTx.contact?.name || 'Sin contacto'} ·{' '}
                   {selectedTx.category?.name || 'Sin categoría'}
                 </p>
               </div>
               <button
                 onClick={() => setSelectedTx(null)}
-                className="flex h-8 w-8 items-center justify-center rounded-full bg-stone-100 text-stone-600 dark:bg-stone-800 dark:text-stone-300"
+                className="neu-btn flex h-8 w-8 items-center justify-center rounded-full text-slate-600 dark:text-slate-300"
               >
                 <X className="h-4 w-4" />
               </button>
             </div>
 
-            <div className="tabular-nums grid grid-cols-2 gap-3 rounded-xl border border-stone-200 bg-stone-50 p-3.5 text-xs dark:border-stone-800 dark:bg-stone-950">
+            <div className="neu-inset tabular-nums grid grid-cols-2 gap-3 rounded-2xl p-3.5 text-xs">
               <div>
-                <p className="text-stone-500">Anclado USD</p>
-                <p className="text-base font-semibold text-stone-900 dark:text-white">
+                <p className="text-slate-500">Anclado USD</p>
+                <p className="text-base font-bold text-slate-900 dark:text-white">
                   {formatMoney(selectedTx.amountUsd, 'USD')}
                 </p>
               </div>
               <div>
-                <p className="text-stone-500">Anclado Bs.</p>
-                <p className="text-base font-semibold text-stone-900 dark:text-white">
+                <p className="text-slate-500">Anclado Bs.</p>
+                <p className="text-base font-bold text-slate-900 dark:text-white">
                   {formatMoney(selectedTx.amountVes, 'VES')}
                 </p>
               </div>
-              <div className="col-span-2 text-[11px] text-stone-500">
+              <div className="col-span-2 text-[11px] text-slate-500">
                 Original: {formatMoney(selectedTx.originalAmount, selectedTx.originalCurrency)} ·
                 Tasa {selectedTx.exchangeRateUsed.toFixed(4)} ({selectedTx.rateSource})
               </div>
@@ -1050,14 +1044,17 @@ export default function TransactionsPage() {
 
             {selectedTx.items && selectedTx.items.length > 0 && (
               <div className="space-y-2">
-                <p className="text-xs font-medium text-stone-700 dark:text-stone-300">
+                <p className="text-xs font-semibold text-slate-700 dark:text-slate-300">
                   Productos ({selectedTx.items.length})
                 </p>
-                <div className="divide-y divide-stone-100 rounded-xl border border-stone-200 dark:divide-stone-800 dark:border-stone-800">
+                <div className="space-y-1.5">
                   {selectedTx.items.map((item) => (
-                    <div key={item.id} className="flex items-center justify-between px-3 py-2 text-xs">
+                    <div
+                      key={item.id}
+                      className="neu-card-sm flex items-center justify-between rounded-xl px-3.5 py-2 text-xs"
+                    >
                       <span>{item.name}</span>
-                      <span className="tabular-nums font-medium">{item.totalPrice.toFixed(2)}</span>
+                      <span className="tabular-nums font-semibold">{item.totalPrice.toFixed(2)}</span>
                     </div>
                   ))}
                 </div>
@@ -1065,11 +1062,11 @@ export default function TransactionsPage() {
             )}
 
             {receiptBlobUrl && (
-              <div className="overflow-hidden rounded-xl border border-stone-200 bg-stone-50 dark:border-stone-800 dark:bg-stone-950">
+              <div className="neu-inset overflow-hidden rounded-2xl p-2">
                 <img
                   src={receiptBlobUrl}
                   alt="Recibo adjunto"
-                  className="max-h-64 w-full object-contain"
+                  className="max-h-64 w-full rounded-xl object-contain"
                 />
               </div>
             )}
@@ -1077,7 +1074,7 @@ export default function TransactionsPage() {
             <button
               type="button"
               onClick={() => void handleDelete(selectedTx.id)}
-              className="flex min-h-[46px] w-full items-center justify-center gap-2 rounded-xl border border-rose-200 text-sm font-medium text-rose-600 dark:border-rose-900/50 dark:text-rose-400"
+              className="neu-btn flex min-h-[46px] w-full items-center justify-center gap-2 rounded-2xl text-sm font-semibold text-rose-600 dark:text-rose-400"
             >
               <Trash2 className="h-4 w-4" />
               Eliminar movimiento

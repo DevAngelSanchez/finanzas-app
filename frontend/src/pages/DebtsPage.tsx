@@ -141,36 +141,36 @@ export default function DebtsPage() {
   const summary = debtsRes?.summary;
 
   return (
-    <div className="space-y-5 md:space-y-6">
+    <div className="space-y-6">
       {/* Header & Tabs */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="hidden md:block">
-          <h1 className="text-xl font-semibold text-stone-900 dark:text-white">
+          <h1 className="text-xl font-bold text-slate-800 dark:text-white">
             Préstamos, Deudas y Agenda
           </h1>
-          <p className="text-sm text-stone-500 dark:text-stone-400">
+          <p className="text-sm text-slate-500 dark:text-slate-400">
             Controla lo que debes y lo que te deben con cuotas agendadas y abonos vinculados a tu historial.
           </p>
         </div>
 
-        <div className="flex w-full items-center gap-2 md:w-auto">
-          <div className="grid flex-1 grid-cols-2 rounded-xl border border-stone-200 bg-stone-100 p-1 text-xs dark:border-stone-800 dark:bg-stone-900 md:inline-flex md:flex-none md:rounded-lg">
+        <div className="flex w-full items-center gap-2.5 md:w-auto">
+          <div className="neu-inset grid flex-1 grid-cols-2 rounded-2xl p-1 text-xs md:inline-flex md:flex-none">
             <button
               onClick={() => setActiveTab('list')}
-              className={`rounded-lg px-3.5 py-2 font-medium md:rounded-md md:py-1.5 ${
+              className={`rounded-xl px-4 py-2 font-semibold ${
                 activeTab === 'list'
-                  ? 'bg-white text-stone-900 shadow-xs dark:bg-stone-800 dark:text-white'
-                  : 'text-stone-500 dark:text-stone-400'
+                  ? 'neu-card-sm text-slate-900 dark:text-white'
+                  : 'text-slate-500'
               }`}
             >
               Préstamos y Deudas
             </button>
             <button
               onClick={() => setActiveTab('schedule')}
-              className={`rounded-lg px-3.5 py-2 font-medium md:rounded-md md:py-1.5 ${
+              className={`rounded-xl px-4 py-2 font-semibold ${
                 activeTab === 'schedule'
-                  ? 'bg-white text-stone-900 shadow-xs dark:bg-stone-800 dark:text-white'
-                  : 'text-stone-500 dark:text-stone-400'
+                  ? 'neu-card-sm text-slate-900 dark:text-white'
+                  : 'text-slate-500'
               }`}
             >
               Agenda de Pagos ({schedule.length})
@@ -180,7 +180,7 @@ export default function DebtsPage() {
           <button
             type="button"
             onClick={() => setMobileCreateOpen((v) => !v)}
-            className="flex h-10 shrink-0 items-center gap-1 rounded-xl bg-stone-900 px-3 text-xs font-semibold text-white dark:bg-stone-100 dark:text-stone-950 md:hidden"
+            className="neu-btn-primary flex h-10 shrink-0 items-center gap-1 rounded-xl px-3.5 text-xs font-semibold md:hidden"
           >
             <Plus className="h-4 w-4" />
             Nueva
@@ -188,69 +188,69 @@ export default function DebtsPage() {
         </div>
       </div>
 
-      {/* Summary Cards (2x2 on mobile, 4-col on desktop) */}
-      <section className="grid grid-cols-2 gap-3 lg:grid-cols-4 lg:gap-4">
-        <div className="rounded-2xl border border-stone-200 bg-white p-3.5 dark:border-stone-800 dark:bg-stone-900/60 md:rounded-xl md:p-4">
-          <p className="text-[11px] text-stone-500 md:text-xs">Total que debo</p>
-          <p className="tabular-nums mt-1 text-lg font-semibold text-rose-700 dark:text-rose-400 md:text-2xl">
+      {/* Summary Cards */}
+      <section className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+        <div className="neu-card rounded-2xl p-4">
+          <p className="text-[11px] text-slate-500 md:text-xs">Total que debo</p>
+          <p className="tabular-nums mt-1 text-lg font-bold text-rose-600 dark:text-rose-400 md:text-2xl">
             {formatMoney(summary?.totalIOweUsd ?? 0, 'USD')}
           </p>
         </div>
-        <div className="rounded-2xl border border-stone-200 bg-white p-3.5 dark:border-stone-800 dark:bg-stone-900/60 md:rounded-xl md:p-4">
-          <p className="text-[11px] text-stone-500 md:text-xs">Total que me deben</p>
-          <p className="tabular-nums mt-1 text-lg font-semibold text-emerald-700 dark:text-emerald-400 md:text-2xl">
+        <div className="neu-card rounded-2xl p-4">
+          <p className="text-[11px] text-slate-500 md:text-xs">Total que me deben</p>
+          <p className="tabular-nums mt-1 text-lg font-bold text-emerald-700 dark:text-emerald-400 md:text-2xl">
             {formatMoney(summary?.totalOwedToMeUsd ?? 0, 'USD')}
           </p>
         </div>
-        <div className="rounded-2xl border border-stone-200 bg-white p-3.5 dark:border-stone-800 dark:bg-stone-900/60 md:rounded-xl md:p-4">
-          <p className="text-[11px] text-stone-500 md:text-xs">Cuotas próximas</p>
-          <p className="tabular-nums mt-1 text-lg font-semibold text-stone-900 dark:text-white md:text-2xl">
+        <div className="neu-card rounded-2xl p-4">
+          <p className="text-[11px] text-slate-500 md:text-xs">Cuotas próximas</p>
+          <p className="tabular-nums mt-1 text-lg font-bold text-slate-900 dark:text-white md:text-2xl">
             {summary?.upcomingCount ?? 0}
           </p>
         </div>
-        <div className="rounded-2xl border border-stone-200 bg-white p-3.5 dark:border-stone-800 dark:bg-stone-900/60 md:rounded-xl md:p-4">
-          <p className="text-[11px] text-stone-500 md:text-xs">Cuotas vencidas</p>
-          <p className="tabular-nums mt-1 text-lg font-semibold text-stone-900 dark:text-white md:text-2xl">
+        <div className="neu-card rounded-2xl p-4">
+          <p className="text-[11px] text-slate-500 md:text-xs">Cuotas vencidas</p>
+          <p className="tabular-nums mt-1 text-lg font-bold text-slate-900 dark:text-white md:text-2xl">
             {summary?.overdueCount ?? 0}
           </p>
         </div>
       </section>
 
       {error && (
-        <div className="rounded-xl border border-rose-300 bg-rose-50 px-4 py-2.5 text-xs text-rose-700 dark:border-rose-500/40 dark:bg-rose-500/10 dark:text-rose-300">
+        <div className="neu-inset-sm rounded-2xl px-4 py-2.5 text-xs font-medium text-rose-600 dark:text-rose-400">
           {error}
         </div>
       )}
 
-      {/* Payment Modal (works seamlessly on mobile & desktop without scrolling!) */}
+      {/* Payment Modal */}
       {payingTarget && (
         <div
-          className="fixed inset-0 z-50 flex items-end justify-center bg-black/50 backdrop-blur-[1px] md:items-center md:p-4"
+          className="fixed inset-0 z-50 flex items-end justify-center bg-black/45 backdrop-blur-[2px] md:items-center md:p-4"
           onClick={() => setPayingTarget(null)}
         >
           <form
             onSubmit={handleConfirmPay}
             onClick={(e) => e.stopPropagation()}
-            className="safe-bottom w-full max-w-md space-y-4 rounded-t-2xl border border-stone-200 bg-white p-5 dark:border-stone-800 dark:bg-stone-900 md:rounded-2xl"
+            className="neu-card safe-bottom w-full max-w-md space-y-4 rounded-t-3xl p-5 md:rounded-3xl"
           >
             <div className="flex items-start justify-between">
               <div>
-                <h2 className="text-base font-semibold text-stone-900 dark:text-white">
+                <h2 className="text-base font-bold text-slate-800 dark:text-white">
                   Registrar abono / pago
                 </h2>
-                <p className="text-xs text-stone-500">{payingTarget.label}</p>
+                <p className="text-xs text-slate-500">{payingTarget.label}</p>
               </div>
               <button
                 type="button"
                 onClick={() => setPayingTarget(null)}
-                className="flex h-8 w-8 items-center justify-center rounded-full bg-stone-100 text-stone-600 dark:bg-stone-800 dark:text-stone-300"
+                className="neu-btn flex h-8 w-8 items-center justify-center rounded-full text-slate-600 dark:text-slate-300"
               >
                 <X className="h-4 w-4" />
               </button>
             </div>
 
             <div>
-              <label className="mb-1 block text-xs text-stone-500">
+              <label className="mb-1 block text-xs text-slate-500">
                 Monto ({payingTarget.currency})
               </label>
               <input
@@ -261,16 +261,16 @@ export default function DebtsPage() {
                 required
                 value={payAmount}
                 onChange={(e) => setPayAmount(e.target.value)}
-                className="h-11 w-full rounded-xl border border-stone-300 bg-white px-3.5 text-base font-medium text-stone-900 outline-none dark:border-stone-700 dark:bg-stone-950 dark:text-white"
+                className="neu-input h-11 w-full rounded-xl px-3.5 text-base font-semibold"
               />
             </div>
 
             <div>
-              <label className="mb-1 block text-xs text-stone-500">Cuenta (opcional)</label>
+              <label className="mb-1 block text-xs text-slate-500">Cuenta (opcional)</label>
               <select
                 value={payAccountId}
                 onChange={(e) => setPayAccountId(e.target.value)}
-                className="h-11 w-full rounded-xl border border-stone-300 bg-white px-3 text-base text-stone-900 outline-none dark:border-stone-700 dark:bg-stone-950 dark:text-white"
+                className="neu-input h-11 w-full rounded-xl px-3 text-sm"
               >
                 <option value="">Sin especificar</option>
                 {accounts.map((a) => (
@@ -284,7 +284,7 @@ export default function DebtsPage() {
             <button
               type="submit"
               disabled={paying}
-              className="flex min-h-[48px] w-full items-center justify-center gap-2 rounded-xl bg-stone-900 text-sm font-semibold text-white hover:bg-stone-800 dark:bg-stone-100 dark:text-stone-950"
+              className="neu-btn-primary flex min-h-[48px] w-full items-center justify-center gap-2 rounded-2xl text-sm font-semibold"
             >
               <Check className="h-4 w-4" />
               {paying ? 'Registrando...' : 'Confirmar pago'}
@@ -293,17 +293,17 @@ export default function DebtsPage() {
         </div>
       )}
 
-      {/* Create Debt Form (Always visible on desktop, collapsible on mobile) */}
+      {/* Create Debt Form */}
       <form
         onSubmit={handleCreate}
         className={`${
           mobileCreateOpen ? 'grid' : 'hidden md:grid'
-        } gap-3 rounded-2xl border border-stone-200 bg-white p-4 dark:border-stone-800 dark:bg-stone-900/60 sm:grid-cols-2 md:rounded-xl lg:grid-cols-4 xl:grid-cols-6`}
+        } neu-card gap-3 rounded-3xl p-5 sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-6`}
       >
         <select
           value={direction}
           onChange={(e) => setDirection(e.target.value as DebtDirection)}
-          className="h-11 rounded-xl border border-stone-300 bg-white px-3 text-sm text-stone-900 outline-none focus:border-stone-500 dark:border-stone-800 dark:bg-stone-950 dark:text-white md:h-auto md:rounded-lg md:py-2"
+          className="neu-input h-10 rounded-xl px-3 text-sm"
         >
           <option value="I_OWE">Debo dinero</option>
           <option value="OWED_TO_ME">Me deben dinero</option>
@@ -313,7 +313,7 @@ export default function DebtsPage() {
           required
           value={contactId}
           onChange={(e) => setContactId(e.target.value)}
-          className="h-11 rounded-xl border border-stone-300 bg-white px-3 text-sm text-stone-900 outline-none focus:border-stone-500 dark:border-stone-800 dark:bg-stone-950 dark:text-white md:h-auto md:rounded-lg md:py-2"
+          className="neu-input h-10 rounded-xl px-3 text-sm"
         >
           <option value="">Seleccionar contacto...</option>
           {contacts.map((c) => (
@@ -332,13 +332,13 @@ export default function DebtsPage() {
           value={principalAmount}
           onChange={(e) => setPrincipalAmount(e.target.value)}
           placeholder="Monto total"
-          className="h-11 rounded-xl border border-stone-300 bg-white px-3 text-sm text-stone-900 outline-none focus:border-stone-500 dark:border-stone-800 dark:bg-stone-950 dark:text-white md:h-auto md:rounded-lg md:py-2"
+          className="neu-input h-10 rounded-xl px-3 text-sm"
         />
 
         <select
           value={currency}
           onChange={(e) => setCurrency(e.target.value as Currency)}
-          className="h-11 rounded-xl border border-stone-300 bg-white px-3 text-sm text-stone-900 outline-none focus:border-stone-500 dark:border-stone-800 dark:bg-stone-950 dark:text-white md:h-auto md:rounded-lg md:py-2"
+          className="neu-input h-10 rounded-xl px-3 text-sm"
         >
           <option value="USD">USD ($)</option>
           <option value="VES">VES (Bs.)</option>
@@ -351,16 +351,14 @@ export default function DebtsPage() {
           required
           value={startDate}
           onChange={(e) => setStartDate(e.target.value)}
-          title="Fecha de inicio"
-          className="h-11 rounded-xl border border-stone-300 bg-white px-3 text-sm text-stone-900 outline-none focus:border-stone-500 dark:border-stone-800 dark:bg-stone-950 dark:text-white md:h-auto md:rounded-lg md:py-2"
+          className="neu-input h-10 rounded-xl px-3 text-sm"
         />
 
         <input
           type="date"
           value={dueDate}
           onChange={(e) => setDueDate(e.target.value)}
-          title="Fecha de vencimiento"
-          className="h-11 rounded-xl border border-stone-300 bg-white px-3 text-sm text-stone-900 outline-none focus:border-stone-500 dark:border-stone-800 dark:bg-stone-950 dark:text-white md:h-auto md:rounded-lg md:py-2"
+          className="neu-input h-10 rounded-xl px-3 text-sm"
         />
 
         <input
@@ -371,14 +369,13 @@ export default function DebtsPage() {
           value={installmentsCount}
           onChange={(e) => setInstallmentsCount(e.target.value)}
           placeholder="Cuotas"
-          title="Número de cuotas"
-          className="h-11 rounded-xl border border-stone-300 bg-white px-3 text-sm text-stone-900 outline-none focus:border-stone-500 dark:border-stone-800 dark:bg-stone-950 dark:text-white md:h-auto md:rounded-lg md:py-2"
+          className="neu-input h-10 rounded-xl px-3 text-sm"
         />
 
         <select
           value={frequency}
           onChange={(e) => setFrequency(e.target.value as 'WEEKLY' | 'BIWEEKLY' | 'MONTHLY')}
-          className="h-11 rounded-xl border border-stone-300 bg-white px-3 text-sm text-stone-900 outline-none focus:border-stone-500 dark:border-stone-800 dark:bg-stone-950 dark:text-white md:h-auto md:rounded-lg md:py-2"
+          className="neu-input h-10 rounded-xl px-3 text-sm"
         >
           <option value="MONTHLY">Mensual</option>
           <option value="BIWEEKLY">Quincenal</option>
@@ -390,13 +387,13 @@ export default function DebtsPage() {
           value={notes}
           onChange={(e) => setNotes(e.target.value)}
           placeholder="Concepto / nota (opcional)"
-          className="h-11 rounded-xl border border-stone-300 bg-white px-3 text-sm text-stone-900 outline-none focus:border-stone-500 dark:border-stone-800 dark:bg-stone-950 dark:text-white sm:col-span-2 md:h-auto md:rounded-lg md:py-2 lg:col-span-2 xl:col-span-3"
+          className="neu-input h-10 rounded-xl px-3 text-sm sm:col-span-2 lg:col-span-2 xl:col-span-3"
         />
 
         <button
           type="submit"
           disabled={saving}
-          className="inline-flex h-11 items-center justify-center gap-1.5 rounded-xl bg-stone-900 px-4 text-sm font-medium text-stone-50 hover:bg-stone-800 disabled:opacity-60 dark:bg-stone-100 dark:text-stone-950 dark:hover:bg-white md:h-auto md:rounded-lg md:py-2"
+          className="neu-btn-primary inline-flex h-10 items-center justify-center gap-1.5 rounded-xl px-4 text-sm font-semibold disabled:opacity-60"
         >
           <Plus className="h-4 w-4" />
           {saving ? 'Guardando...' : 'Agendar'}
@@ -405,7 +402,7 @@ export default function DebtsPage() {
 
       {activeTab === 'list' ? (
         <div className="space-y-4">
-          <div className="inline-flex rounded-lg border border-stone-200 bg-stone-100 p-1 text-xs dark:border-stone-800 dark:bg-stone-900">
+          <div className="neu-inset inline-flex rounded-2xl p-1 text-xs">
             {[
               { value: '', label: 'Todos' },
               { value: 'I_OWE', label: 'Lo que debo' },
@@ -414,10 +411,10 @@ export default function DebtsPage() {
               <button
                 key={item.value}
                 onClick={() => setFilterDirection(item.value)}
-                className={`rounded-md px-3 py-1.5 font-medium ${
+                className={`rounded-xl px-3.5 py-1.5 font-semibold ${
                   filterDirection === item.value
-                    ? 'bg-white text-stone-900 shadow-xs dark:bg-stone-800 dark:text-white'
-                    : 'text-stone-500 dark:text-stone-400'
+                    ? 'neu-card-sm text-slate-900 dark:text-white'
+                    : 'text-slate-500'
                 }`}
               >
                 {item.label}
@@ -425,43 +422,40 @@ export default function DebtsPage() {
             ))}
           </div>
 
-          <div className="grid gap-4 lg:grid-cols-2">
+          <div className="grid gap-5 lg:grid-cols-2">
             {!debtsRes || debtsRes.data.length === 0 ? (
-              <p className="col-span-full rounded-2xl border border-stone-200 bg-white p-8 text-center text-xs text-stone-500 dark:border-stone-800 dark:bg-stone-900/40 md:rounded-xl">
+              <p className="neu-inset col-span-full rounded-2xl p-8 text-center text-xs text-slate-500">
                 No hay préstamos ni deudas registrados.
               </p>
             ) : (
               debtsRes.data.map((debt) => (
-                <div
-                  key={debt.id}
-                  className="space-y-4 rounded-2xl border border-stone-200 bg-white p-4 dark:border-stone-800 dark:bg-stone-900/50 md:rounded-xl md:p-5"
-                >
+                <div key={debt.id} className="neu-card space-y-4 rounded-3xl p-5">
                   <div className="flex items-start justify-between gap-2">
                     <div>
                       <div className="flex items-center gap-2">
-                        <span className="rounded bg-stone-100 px-2 py-0.5 text-[11px] font-medium text-stone-700 dark:bg-stone-800 dark:text-stone-300">
+                        <span className="neu-inset-sm rounded-full px-2.5 py-0.5 text-[11px] font-semibold text-slate-700 dark:text-slate-200">
                           {debt.direction === 'I_OWE' ? 'Debo' : 'Me deben'}
                         </span>
-                        <span className="text-xs text-stone-500">{debt.status}</span>
+                        <span className="text-xs text-slate-500">{debt.status}</span>
                       </div>
-                      <h2 className="mt-1.5 text-base font-semibold text-stone-900 dark:text-white">
+                      <h2 className="mt-2 text-base font-bold text-slate-800 dark:text-white">
                         {debt.contact.name}
                       </h2>
-                      {debt.notes && <p className="text-xs text-stone-500">{debt.notes}</p>}
+                      {debt.notes && <p className="text-xs text-slate-500">{debt.notes}</p>}
                     </div>
 
                     <div className="flex items-start gap-2">
                       <div className="tabular-nums text-right">
-                        <p className="text-base font-semibold text-stone-900 dark:text-white">
+                        <p className="text-base font-bold text-slate-900 dark:text-white">
                           {formatMoney(debt.remainingAmount, debt.currency)}
                         </p>
-                        <p className="text-[11px] text-stone-500">
+                        <p className="text-[11px] text-slate-500">
                           de {formatMoney(debt.principalAmount, debt.currency)}
                         </p>
                       </div>
                       <button
                         onClick={() => handleDelete(debt.id)}
-                        className="rounded p-1.5 text-stone-400 hover:bg-stone-100 hover:text-rose-600 dark:hover:bg-stone-800 dark:hover:text-rose-400"
+                        className="neu-btn rounded-xl p-1.5 text-slate-500 hover:text-rose-600"
                       >
                         <Trash2 className="h-4 w-4" />
                       </button>
@@ -469,32 +463,32 @@ export default function DebtsPage() {
                   </div>
 
                   <div>
-                    <div className="mb-1 flex justify-between text-[11px] text-stone-500">
+                    <div className="mb-1.5 flex justify-between text-[11px] text-slate-500">
                       <span>Pagado: {formatMoney(debt.totalPaid, debt.currency)}</span>
-                      <span>{debt.progressPercent}%</span>
+                      <span className="font-semibold">{debt.progressPercent}%</span>
                     </div>
-                    <div className="h-1.5 w-full overflow-hidden rounded-full bg-stone-100 dark:bg-stone-800">
+                    <div className="neu-inset-sm h-2.5 w-full overflow-hidden rounded-full p-0.5">
                       <div
-                        className="h-full bg-stone-900 transition-all dark:bg-stone-200"
+                        className="h-full rounded-full bg-slate-700 transition-all dark:bg-slate-200"
                         style={{ width: `${debt.progressPercent}%` }}
                       />
                     </div>
                   </div>
 
-                  <div className="divide-y divide-stone-100 rounded-xl border border-stone-200 bg-stone-50 dark:divide-stone-800 dark:border-stone-800 dark:bg-stone-950/70">
+                  <div className="space-y-2">
                     {debt.installments.map((inst, idx) => (
                       <div
                         key={inst.id}
-                        className="flex flex-wrap items-center justify-between gap-2 px-3 py-2.5 text-xs"
+                        className="neu-card-sm flex flex-wrap items-center justify-between gap-2 rounded-2xl px-3.5 py-2.5 text-xs"
                       >
                         <div>
-                          <span className="font-medium text-stone-800 dark:text-stone-200">
+                          <span className="font-semibold text-slate-800 dark:text-slate-100">
                             Cuota {idx + 1} · {inst.scheduledDate}
                           </span>
-                          <span className="ml-2 text-[11px] text-stone-500">{inst.status}</span>
+                          <span className="ml-2 text-[11px] text-slate-500">{inst.status}</span>
                         </div>
                         <div className="flex items-center gap-2.5">
-                          <span className="tabular-nums text-stone-700 dark:text-stone-200">
+                          <span className="tabular-nums text-slate-700 dark:text-slate-200">
                             {formatMoney(inst.paidAmount, debt.currency)} /{' '}
                             {formatMoney(inst.expectedAmount, debt.currency)}
                           </span>
@@ -509,7 +503,7 @@ export default function DebtsPage() {
                                   `${debt.contact.name} — Cuota ${idx + 1} (${inst.scheduledDate})`,
                                 )
                               }
-                              className="rounded-lg border border-stone-300 bg-white px-3 py-1.5 text-xs font-medium text-stone-800 hover:bg-stone-100 dark:border-stone-700 dark:bg-stone-900 dark:text-stone-100 dark:hover:bg-stone-800"
+                              className="neu-btn rounded-xl px-3 py-1.5 text-xs font-semibold text-slate-800 dark:text-slate-100"
                             >
                               {debt.direction === 'I_OWE' ? 'Pagar' : 'Cobrar'}
                             </button>
@@ -526,38 +520,35 @@ export default function DebtsPage() {
       ) : (
         <>
           {/* Mobile Agenda Cards */}
-          <div className="space-y-2.5 md:hidden">
+          <div className="space-y-3 md:hidden">
             {schedule.length === 0 ? (
-              <div className="rounded-2xl border border-stone-200 bg-white p-8 text-center text-xs text-stone-500 dark:border-stone-800 dark:bg-stone-900/50">
-                <CalendarClock className="mx-auto mb-2 h-6 w-6 text-stone-400" />
+              <div className="neu-inset rounded-2xl p-8 text-center text-xs text-slate-500">
+                <CalendarClock className="mx-auto mb-2 h-6 w-6 text-slate-400" />
                 No tienes pagos ni cobros pendientes en la agenda.
               </div>
             ) : (
               schedule.map((item) => (
-                <div
-                  key={item.id}
-                  className="space-y-3 rounded-2xl border border-stone-200 bg-white p-4 dark:border-stone-800 dark:bg-stone-900/60"
-                >
+                <div key={item.id} className="neu-card space-y-3 rounded-3xl p-4">
                   <div className="flex items-start justify-between gap-2">
                     <div>
                       <span
-                        className={`inline-block rounded px-2 py-0.5 text-[10px] font-medium ${
+                        className={`neu-inset-sm inline-block rounded-full px-2.5 py-0.5 text-[10px] font-bold ${
                           item.status === 'OVERDUE'
-                            ? 'bg-rose-100 text-rose-700 dark:bg-rose-500/15 dark:text-rose-300'
-                            : 'bg-stone-100 text-stone-700 dark:bg-stone-800 dark:text-stone-300'
+                            ? 'text-rose-600 dark:text-rose-400'
+                            : 'text-slate-600 dark:text-slate-300'
                         }`}
                       >
                         {item.status === 'OVERDUE' ? 'Vencido' : item.scheduledDate}
                       </span>
-                      <p className="mt-1.5 text-sm font-semibold text-stone-900 dark:text-white">
+                      <p className="mt-1.5 text-sm font-bold text-slate-800 dark:text-white">
                         {item.contact.name}
                       </p>
-                      <p className="text-xs text-stone-500">
+                      <p className="text-xs text-slate-500">
                         {item.direction === 'I_OWE' ? 'Pago (Debo)' : 'Cobro (Me deben)'} ·{' '}
                         {item.scheduledDate}
                       </p>
                     </div>
-                    <p className="tabular-nums text-base font-semibold text-stone-900 dark:text-white">
+                    <p className="tabular-nums text-base font-bold text-slate-900 dark:text-white">
                       {formatMoney(item.remainingAmount, item.currency)}
                     </p>
                   </div>
@@ -572,7 +563,7 @@ export default function DebtsPage() {
                         `${item.contact.name} (${item.scheduledDate})`,
                       )
                     }
-                    className="flex min-h-[42px] w-full items-center justify-center rounded-xl bg-stone-900 text-xs font-semibold text-white dark:bg-stone-100 dark:text-stone-950"
+                    className="neu-btn-primary flex min-h-[44px] w-full items-center justify-center rounded-2xl text-xs font-semibold"
                   >
                     {item.direction === 'I_OWE' ? 'Registrar pago' : 'Registrar cobro'}
                   </button>
@@ -582,9 +573,9 @@ export default function DebtsPage() {
           </div>
 
           {/* Desktop Agenda Table */}
-          <div className="hidden overflow-x-auto rounded-xl border border-stone-200 bg-white dark:border-stone-800 dark:bg-stone-900/50 md:block">
+          <div className="neu-card hidden overflow-x-auto rounded-3xl p-2 md:block">
             <table className="w-full text-left text-sm">
-              <thead className="border-b border-stone-200 bg-stone-50 text-xs uppercase text-stone-500 dark:border-stone-800 dark:bg-stone-900 dark:text-stone-400">
+              <thead className="border-b neu-divider text-xs uppercase text-slate-500">
                 <tr>
                   <th className="px-4 py-3">Fecha Programada</th>
                   <th className="px-4 py-3">Contacto</th>
@@ -594,41 +585,41 @@ export default function DebtsPage() {
                   <th className="px-4 py-3 text-right">Acción</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-stone-100 dark:divide-stone-800/70">
+              <tbody className="divide-y neu-divider">
                 {schedule.length === 0 ? (
                   <tr>
-                    <td colSpan={6} className="px-4 py-8 text-center text-xs text-stone-500">
-                      <CalendarClock className="mx-auto mb-2 h-6 w-6 text-stone-400" />
+                    <td colSpan={6} className="px-4 py-8 text-center text-xs text-slate-500">
+                      <CalendarClock className="mx-auto mb-2 h-6 w-6 text-slate-400" />
                       No tienes pagos ni cobros pendientes en la agenda.
                     </td>
                   </tr>
                 ) : (
                   schedule.map((item) => (
-                    <tr key={item.id} className="hover:bg-stone-50 dark:hover:bg-stone-900/80">
-                      <td className="tabular-nums px-4 py-3 text-xs text-stone-700 dark:text-stone-200">
+                    <tr key={item.id} className="hover:bg-slate-400/5">
+                      <td className="tabular-nums px-4 py-3 text-xs text-slate-600 dark:text-slate-300">
                         {item.scheduledDate}
                       </td>
                       <td className="px-4 py-3">
-                        <p className="font-medium text-stone-900 dark:text-white">
+                        <p className="font-semibold text-slate-800 dark:text-white">
                           {item.contact.name}
                         </p>
-                        {item.notes && <p className="text-xs text-stone-500">{item.notes}</p>}
+                        {item.notes && <p className="text-xs text-slate-500">{item.notes}</p>}
                       </td>
-                      <td className="px-4 py-3 text-xs text-stone-600 dark:text-stone-300">
+                      <td className="px-4 py-3 text-xs text-slate-600 dark:text-slate-300">
                         {item.direction === 'I_OWE' ? 'Pago (Debo)' : 'Cobro (Me deben)'}
                       </td>
                       <td className="px-4 py-3 text-xs">
                         <span
-                          className={`rounded px-2 py-0.5 text-[11px] font-medium ${
+                          className={`neu-inset-sm rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
                             item.status === 'OVERDUE'
-                              ? 'bg-rose-100 text-rose-700 dark:bg-rose-500/15 dark:text-rose-300'
-                              : 'bg-stone-100 text-stone-700 dark:bg-stone-800 dark:text-stone-300'
+                              ? 'text-rose-600 dark:text-rose-400'
+                              : 'text-slate-600 dark:text-slate-300'
                           }`}
                         >
                           {item.status === 'OVERDUE' ? 'Vencido' : item.status}
                         </span>
                       </td>
-                      <td className="tabular-nums px-4 py-3 text-right font-medium text-stone-900 dark:text-white">
+                      <td className="tabular-nums px-4 py-3 text-right font-bold text-slate-900 dark:text-white">
                         {formatMoney(item.remainingAmount, item.currency)}
                       </td>
                       <td className="px-4 py-3 text-right">
@@ -642,7 +633,7 @@ export default function DebtsPage() {
                               `${item.contact.name} (${item.scheduledDate})`,
                             )
                           }
-                          className="rounded-md bg-stone-900 px-3 py-1 text-xs font-medium text-stone-50 hover:bg-stone-800 dark:bg-stone-100 dark:text-stone-950 dark:hover:bg-white"
+                          className="neu-btn-primary rounded-xl px-3.5 py-1.5 text-xs font-semibold"
                         >
                           {item.direction === 'I_OWE' ? 'Registrar pago' : 'Registrar cobro'}
                         </button>

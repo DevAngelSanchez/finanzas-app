@@ -4,8 +4,8 @@
   "description": "Control de finanzas personales multi-moneda con anclaje BCV y escáner IA",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#fafaf9",
-  "theme_color": "#1c1917",
+  "background_color": "#e6ebf2",
+  "theme_color": "#e6ebf2",
   "icons": [
     {
       "src": "/icon.svg",

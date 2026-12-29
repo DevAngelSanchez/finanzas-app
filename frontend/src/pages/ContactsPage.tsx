@@ -64,32 +64,32 @@ export default function ContactsPage() {
   };
 
   return (
-    <div className="space-y-5 md:space-y-6">
+    <div className="space-y-6">
       <div className="hidden md:block">
-        <h1 className="text-xl font-semibold text-stone-900 dark:text-white">
+        <h1 className="text-xl font-bold text-slate-800 dark:text-white">
           Contactos y Comercios
         </h1>
-        <p className="text-sm text-stone-500 dark:text-stone-400">
+        <p className="text-sm text-slate-500 dark:text-slate-400">
           Personas y empresas a las que pagas o de las que recibes dinero.
         </p>
       </div>
 
       {/* Mobile Search + Add */}
-      <div className="flex items-center gap-2 md:hidden">
+      <div className="flex items-center gap-2.5 md:hidden">
         <div className="relative flex-1">
-          <Search className="pointer-events-none absolute top-3 left-3 h-4 w-4 text-stone-400" />
+          <Search className="pointer-events-none absolute top-3 left-3.5 h-4 w-4 text-slate-400" />
           <input
             type="text"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Buscar contacto..."
-            className="h-10 w-full rounded-xl border border-stone-300 bg-white pr-3 pl-9 text-sm text-stone-900 outline-none dark:border-stone-800 dark:bg-stone-900 dark:text-white"
+            className="neu-input h-10 w-full rounded-xl pr-3 pl-9 text-sm"
           />
         </div>
         <button
           type="button"
           onClick={() => setMobileCreateOpen((v) => !v)}
-          className="flex h-10 items-center gap-1 rounded-xl bg-stone-900 px-3.5 text-xs font-semibold text-white dark:bg-stone-100 dark:text-stone-950"
+          className="neu-btn-primary flex h-10 items-center gap-1 rounded-xl px-3.5 text-xs font-semibold"
         >
           <Plus className="h-4 w-4" />
           Nuevo
@@ -100,7 +100,7 @@ export default function ContactsPage() {
         onSubmit={handleCreate}
         className={`${
           mobileCreateOpen ? 'grid' : 'hidden md:grid'
-        } gap-3 rounded-2xl border border-stone-200 bg-white p-4 dark:border-stone-800 dark:bg-stone-900/60 sm:grid-cols-2 md:rounded-xl lg:grid-cols-6`}
+        } neu-card gap-3 rounded-3xl p-5 sm:grid-cols-2 lg:grid-cols-6`}
       >
         <input
           type="text"
@@ -109,12 +109,12 @@ export default function ContactsPage() {
           value={name}
           onChange={(e) => setName(e.target.value)}
           placeholder="Nombre o empresa (ej. Farmatodo)"
-          className="h-11 rounded-xl border border-stone-300 bg-white px-3 text-sm text-stone-900 outline-none focus:border-stone-500 dark:border-stone-800 dark:bg-stone-950 dark:text-white sm:col-span-2 md:h-auto md:rounded-lg md:py-2"
+          className="neu-input h-10 rounded-xl px-3 text-sm sm:col-span-2"
         />
         <select
           value={type}
           onChange={(e) => setType(e.target.value as ContactType)}
-          className="h-11 rounded-xl border border-stone-300 bg-white px-3 text-sm text-stone-900 outline-none focus:border-stone-500 dark:border-stone-800 dark:bg-stone-950 dark:text-white md:h-auto md:rounded-lg md:py-2"
+          className="neu-input h-10 rounded-xl px-3 text-sm"
         >
           <option value="COMPANY">Empresa / Comercio</option>
           <option value="PERSON">Persona</option>
@@ -124,18 +124,18 @@ export default function ContactsPage() {
           value={phone}
           onChange={(e) => setPhone(e.target.value)}
           placeholder="Teléfono (opcional)"
-          className="h-11 rounded-xl border border-stone-300 bg-white px-3 text-sm text-stone-900 outline-none focus:border-stone-500 dark:border-stone-800 dark:bg-stone-950 dark:text-white md:h-auto md:rounded-lg md:py-2"
+          className="neu-input h-10 rounded-xl px-3 text-sm"
         />
         <input
           type="text"
           value={notes}
           onChange={(e) => setNotes(e.target.value)}
           placeholder="Nota / RIF (opcional)"
-          className="h-11 rounded-xl border border-stone-300 bg-white px-3 text-sm text-stone-900 outline-none focus:border-stone-500 dark:border-stone-800 dark:bg-stone-950 dark:text-white md:h-auto md:rounded-lg md:py-2"
+          className="neu-input h-10 rounded-xl px-3 text-sm"
         />
         <button
           type="submit"
-          className="inline-flex h-11 items-center justify-center gap-1.5 rounded-xl bg-stone-900 px-3.5 text-sm font-medium text-stone-50 hover:bg-stone-800 dark:bg-stone-100 dark:text-stone-950 dark:hover:bg-white md:h-auto md:rounded-lg md:py-2"
+          className="neu-btn-primary inline-flex h-10 items-center justify-center gap-1.5 rounded-xl px-4 text-sm font-semibold"
         >
           <Plus className="h-4 w-4" />
           Agregar
@@ -149,16 +149,16 @@ export default function ContactsPage() {
 
       <div className="flex flex-wrap items-center gap-3">
         <div className="relative hidden min-w-[240px] flex-1 md:block">
-          <Search className="pointer-events-none absolute top-2.5 left-3 h-4 w-4 text-stone-400" />
+          <Search className="pointer-events-none absolute top-3 left-3.5 h-4 w-4 text-slate-400" />
           <input
             type="text"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Buscar contacto o empresa..."
-            className="w-full rounded-lg border border-stone-300 bg-white py-2 pr-3 pl-9 text-sm text-stone-900 outline-none focus:border-stone-500 dark:border-stone-800 dark:bg-stone-950 dark:text-white"
+            className="neu-input h-10 w-full rounded-xl pr-3 pl-9 text-sm"
           />
         </div>
-        <div className="inline-flex rounded-lg border border-stone-200 bg-stone-100 p-1 text-xs dark:border-stone-800 dark:bg-stone-900">
+        <div className="neu-inset inline-flex rounded-2xl p-1 text-xs">
           {[
             { value: '', label: 'Todos' },
             { value: 'COMPANY', label: 'Empresas' },
@@ -167,10 +167,10 @@ export default function ContactsPage() {
             <button
               key={tab.value}
               onClick={() => setFilterType(tab.value)}
-              className={`rounded-md px-3 py-1.5 font-medium ${
+              className={`rounded-xl px-3.5 py-1.5 font-semibold ${
                 filterType === tab.value
-                  ? 'bg-white text-stone-900 shadow-xs dark:bg-stone-800 dark:text-white'
-                  : 'text-stone-500 dark:text-stone-400'
+                  ? 'neu-card-sm text-slate-900 dark:text-white'
+                  : 'text-slate-500'
               }`}
             >
               {tab.label}
@@ -183,12 +183,12 @@ export default function ContactsPage() {
         <div
           className={
             selected
-              ? 'grid gap-3 sm:grid-cols-2 lg:col-span-2'
-              : 'grid gap-3 sm:grid-cols-2 lg:col-span-3 lg:grid-cols-3 xl:grid-cols-4'
+              ? 'grid gap-4 sm:grid-cols-2 lg:col-span-2'
+              : 'grid gap-4 sm:grid-cols-2 lg:col-span-3 lg:grid-cols-3 xl:grid-cols-4'
           }
         >
           {contacts.length === 0 ? (
-            <p className="col-span-full rounded-2xl border border-stone-200 bg-white p-6 text-center text-xs text-stone-500 dark:border-stone-800 dark:bg-stone-900/40 md:rounded-xl">
+            <p className="neu-inset col-span-full rounded-2xl p-6 text-center text-xs text-slate-500">
               No hay contactos registrados todavía.
             </p>
           ) : (
@@ -196,15 +196,13 @@ export default function ContactsPage() {
               <div
                 key={c.id}
                 onClick={() => handleSelect(c.id)}
-                className={`cursor-pointer rounded-2xl border p-4 transition md:rounded-xl ${
-                  selected?.id === c.id
-                    ? 'border-stone-500 bg-stone-50 dark:bg-stone-900'
-                    : 'border-stone-200 bg-white hover:border-stone-300 dark:border-stone-800 dark:bg-stone-900/50 dark:hover:border-stone-700'
+                className={`cursor-pointer rounded-3xl p-4 transition ${
+                  selected?.id === c.id ? 'neu-inset' : 'neu-card hover:-translate-y-0.5'
                 }`}
               >
                 <div className="flex items-start justify-between gap-2">
-                  <div className="flex items-center gap-2.5">
-                    <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-stone-100 text-stone-600 dark:bg-stone-800 dark:text-stone-300">
+                  <div className="flex items-center gap-3">
+                    <div className="neu-inset-sm flex h-9 w-9 items-center justify-center rounded-xl text-slate-600 dark:text-slate-300">
                       {c.type === 'COMPANY' ? (
                         <Building2 className="h-4 w-4" />
                       ) : (
@@ -212,10 +210,8 @@ export default function ContactsPage() {
                       )}
                     </div>
                     <div>
-                      <p className="text-sm font-semibold text-stone-900 dark:text-white">
-                        {c.name}
-                      </p>
-                      <p className="text-[11px] text-stone-500">
+                      <p className="text-sm font-bold text-slate-800 dark:text-white">{c.name}</p>
+                      <p className="text-[11px] text-slate-500">
                         {c.type === 'COMPANY' ? 'Empresa' : 'Persona'} · {c.transactionsCount ?? 0}{' '}
                         mov.
                       </p>
@@ -226,22 +222,22 @@ export default function ContactsPage() {
                       e.stopPropagation();
                       void handleDelete(c.id);
                     }}
-                    className="rounded-md p-1.5 text-stone-400 hover:bg-stone-100 hover:text-rose-600 dark:hover:bg-stone-800 dark:hover:text-rose-400"
+                    className="neu-btn rounded-lg p-1.5 text-slate-500 hover:text-rose-600"
                   >
                     <Trash2 className="h-3.5 w-3.5" />
                   </button>
                 </div>
 
-                <div className="tabular-nums mt-4 grid grid-cols-2 gap-2 border-t border-stone-100 pt-3 text-xs dark:border-stone-800">
+                <div className="tabular-nums mt-4 grid grid-cols-2 gap-2 border-t neu-divider pt-3 text-xs">
                   <div>
-                    <p className="text-[10px] text-stone-500">Pagado</p>
-                    <p className="font-medium text-stone-800 dark:text-stone-200">
+                    <p className="text-[10px] text-slate-500">Pagado</p>
+                    <p className="font-semibold text-slate-800 dark:text-slate-200">
                       {formatMoney(c.totalPaidUsd ?? 0, 'USD')}
                     </p>
                   </div>
                   <div className="text-right">
-                    <p className="text-[10px] text-stone-500">Recibido</p>
-                    <p className="font-medium text-emerald-700 dark:text-emerald-400">
+                    <p className="text-[10px] text-slate-500">Recibido</p>
+                    <p className="font-semibold text-emerald-700 dark:text-emerald-400">
                       {formatMoney(c.totalReceivedUsd ?? 0, 'USD')}
                     </p>
                   </div>
@@ -253,19 +249,19 @@ export default function ContactsPage() {
 
         {/* Desktop Side Panel */}
         {selected && (
-          <aside className="hidden rounded-xl border border-stone-200 bg-white p-5 dark:border-stone-800 dark:bg-stone-900/70 lg:block">
+          <aside className="neu-card hidden rounded-3xl p-5 lg:block">
             <div className="flex items-start justify-between">
               <div>
-                <h2 className="text-base font-semibold text-stone-900 dark:text-white">
+                <h2 className="text-base font-bold text-slate-800 dark:text-white">
                   {selected.name}
                 </h2>
-                <p className="text-xs text-stone-500">
+                <p className="text-xs text-slate-500">
                   {selected.phone || selected.notes || 'Historial de movimientos'}
                 </p>
               </div>
               <button
                 onClick={() => setSelected(null)}
-                className="rounded-md p-1 text-stone-400 hover:bg-stone-100 hover:text-stone-900 dark:hover:bg-stone-800 dark:hover:text-white"
+                className="neu-btn rounded-full p-1.5 text-slate-500"
               >
                 <X className="h-4 w-4" />
               </button>
@@ -273,25 +269,25 @@ export default function ContactsPage() {
 
             <div className="mt-4 space-y-2">
               {selected.transactions.length === 0 ? (
-                <p className="text-xs text-stone-500">Sin movimientos asociados aún.</p>
+                <p className="text-xs text-slate-500">Sin movimientos asociados aún.</p>
               ) : (
                 selected.transactions.map((tx) => (
                   <div
                     key={tx.id}
-                    className="flex items-center justify-between rounded-lg border border-stone-200 bg-stone-50 px-3 py-2 text-xs dark:border-stone-800 dark:bg-stone-950"
+                    className="neu-card-sm flex items-center justify-between rounded-2xl px-3.5 py-2.5 text-xs"
                   >
                     <div>
-                      <p className="font-medium text-stone-800 dark:text-stone-200">
+                      <p className="font-semibold text-slate-800 dark:text-slate-100">
                         {tx.description || tx.category?.name || 'Movimiento'}
                       </p>
-                      <p className="text-[11px] text-stone-500">{tx.transactionDate.slice(0, 10)}</p>
+                      <p className="text-[11px] text-slate-500">{tx.transactionDate.slice(0, 10)}</p>
                     </div>
                     <div className="tabular-nums text-right">
-                      <p className="font-medium text-stone-900 dark:text-stone-100">
+                      <p className="font-bold text-slate-900 dark:text-white">
                         {tx.type === 'INCOME' ? '+' : '-'}
                         {formatMoney(tx.amountUsd, 'USD')}
                       </p>
-                      <p className="text-[10px] text-stone-500">{formatMoney(tx.amountVes, 'VES')}</p>
+                      <p className="text-[10px] text-slate-500">{formatMoney(tx.amountVes, 'VES')}</p>
                     </div>
                   </div>
                 ))
@@ -304,25 +300,25 @@ export default function ContactsPage() {
       {/* Mobile Contact History Bottom Sheet */}
       {selected && (
         <div
-          className="fixed inset-0 z-50 flex items-end bg-black/50 backdrop-blur-[1px] lg:hidden"
+          className="fixed inset-0 z-50 flex items-end bg-black/45 backdrop-blur-[2px] lg:hidden"
           onClick={() => setSelected(null)}
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="safe-bottom max-h-[80vh] w-full space-y-3 overflow-y-auto rounded-t-2xl border-t border-stone-200 bg-white p-5 dark:border-stone-800 dark:bg-stone-900"
+            className="neu-card safe-bottom max-h-[80vh] w-full space-y-3 overflow-y-auto rounded-t-3xl p-5"
           >
             <div className="flex items-start justify-between">
               <div>
-                <h2 className="text-base font-semibold text-stone-900 dark:text-white">
+                <h2 className="text-base font-bold text-slate-800 dark:text-white">
                   {selected.name}
                 </h2>
-                <p className="text-xs text-stone-500">
+                <p className="text-xs text-slate-500">
                   {selected.phone || selected.notes || 'Historial de movimientos'}
                 </p>
               </div>
               <button
                 onClick={() => setSelected(null)}
-                className="flex h-8 w-8 items-center justify-center rounded-full bg-stone-100 text-stone-600 dark:bg-stone-800 dark:text-stone-300"
+                className="neu-btn flex h-8 w-8 items-center justify-center rounded-full text-slate-600 dark:text-slate-300"
               >
                 <X className="h-4 w-4" />
               </button>
@@ -330,27 +326,27 @@ export default function ContactsPage() {
 
             <div className="space-y-2">
               {selected.transactions.length === 0 ? (
-                <p className="py-4 text-center text-xs text-stone-500">
+                <p className="py-4 text-center text-xs text-slate-500">
                   Sin movimientos asociados aún.
                 </p>
               ) : (
                 selected.transactions.map((tx) => (
                   <div
                     key={tx.id}
-                    className="flex items-center justify-between rounded-xl border border-stone-200 bg-stone-50 px-3.5 py-2.5 text-xs dark:border-stone-800 dark:bg-stone-950"
+                    className="neu-card-sm flex items-center justify-between rounded-2xl px-3.5 py-2.5 text-xs"
                   >
                     <div>
-                      <p className="font-medium text-stone-800 dark:text-stone-200">
+                      <p className="font-semibold text-slate-800 dark:text-slate-100">
                         {tx.description || tx.category?.name || 'Movimiento'}
                       </p>
-                      <p className="text-[11px] text-stone-500">{tx.transactionDate.slice(0, 10)}</p>
+                      <p className="text-[11px] text-slate-500">{tx.transactionDate.slice(0, 10)}</p>
                     </div>
                     <div className="tabular-nums text-right">
-                      <p className="font-medium text-stone-900 dark:text-stone-100">
+                      <p className="font-bold text-slate-900 dark:text-white">
                         {tx.type === 'INCOME' ? '+' : '-'}
                         {formatMoney(tx.amountUsd, 'USD')}
                       </p>
-                      <p className="text-[10px] text-stone-500">{formatMoney(tx.amountVes, 'VES')}</p>
+                      <p className="text-[10px] text-slate-500">{formatMoney(tx.amountVes, 'VES')}</p>
                     </div>
                   </div>
                 ))

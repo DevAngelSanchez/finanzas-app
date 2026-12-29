@@ -71,32 +71,34 @@ export default function Layout() {
   const isMoreRouteActive = mobileMoreItems.some((item) => item.to === location.pathname);
 
   return (
-    <div className="min-h-screen bg-stone-50 text-stone-900 dark:bg-stone-950 dark:text-stone-100 md:flex">
-      {/* Desktop Sidebar */}
-      <aside className="hidden border-r border-stone-200 bg-white dark:border-stone-800 dark:bg-stone-950 md:sticky md:top-0 md:flex md:h-screen md:w-60 md:shrink-0 md:flex-col">
-        <div className="flex items-center gap-2.5 border-b border-stone-200 px-4 py-3.5 dark:border-stone-800">
-          <Link to="/" className="flex items-center gap-2.5">
-            <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-stone-900 text-stone-50 dark:bg-stone-100 dark:text-stone-900">
-              <Wallet className="h-4 w-4" />
+    <div className="neu-bg min-h-screen md:flex">
+      {/* Desktop Neumorphic Sidebar */}
+      <aside className="hidden neu-bg border-r neu-divider md:sticky md:top-0 md:flex md:h-screen md:w-64 md:shrink-0 md:flex-col">
+        <div className="flex items-center gap-3 px-5 py-5">
+          <Link to="/" className="flex items-center gap-3">
+            <div className="neu-card-sm flex h-10 w-10 items-center justify-center rounded-xl text-slate-800 dark:text-slate-100">
+              <Wallet className="h-5 w-5" />
             </div>
             <div>
-              <p className="text-sm font-semibold text-stone-900 dark:text-stone-100">Finanzas</p>
-              <p className="text-[11px] text-stone-500">Base USD · BCV</p>
+              <p className="text-sm font-bold tracking-tight text-slate-800 dark:text-slate-100">
+                Finanzas
+              </p>
+              <p className="text-[11px] text-slate-500 dark:text-slate-400">Base USD · BCV</p>
             </div>
           </Link>
         </div>
 
-        <nav className="flex flex-1 flex-col gap-1 px-3 py-3">
+        <nav className="flex flex-1 flex-col gap-2 px-4 py-2">
           {desktopNavItems.map(({ to, label, icon: Icon, end }) => (
             <NavLink
               key={to}
               to={to}
               end={end}
               className={({ isActive }) =>
-                `flex items-center gap-2.5 rounded-lg px-3 py-2 text-sm font-medium transition ${
+                `flex items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm font-medium transition ${
                   isActive
-                    ? 'bg-stone-900 text-stone-50 dark:bg-stone-800 dark:text-white'
-                    : 'text-stone-600 hover:bg-stone-100 hover:text-stone-900 dark:text-stone-400 dark:hover:bg-stone-900 dark:hover:text-stone-100'
+                    ? 'neu-inset text-slate-900 dark:text-white'
+                    : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-100'
                 }`
               }
             >
@@ -106,53 +108,57 @@ export default function Layout() {
           ))}
         </nav>
 
-        <div className="border-t border-stone-200 p-4 dark:border-stone-800">
-          <div className="mb-3 flex items-center gap-2.5">
-            <div className="flex h-8 w-8 items-center justify-center rounded-full bg-stone-200 text-xs font-medium text-stone-700 dark:bg-stone-800 dark:text-stone-200">
-              {user?.name?.slice(0, 2).toUpperCase() || 'US'}
+        <div className="p-4">
+          <div className="neu-card-sm rounded-2xl p-3.5">
+            <div className="mb-3 flex items-center gap-2.5">
+              <div className="neu-inset-sm flex h-9 w-9 items-center justify-center rounded-full text-xs font-semibold text-slate-700 dark:text-slate-200">
+                {user?.name?.slice(0, 2).toUpperCase() || 'US'}
+              </div>
+              <div className="min-w-0 flex-1">
+                <p className="truncate text-sm font-semibold text-slate-800 dark:text-slate-100">
+                  {user?.name}
+                </p>
+                <p className="truncate text-[11px] text-slate-500 dark:text-slate-400">
+                  {user?.email}
+                </p>
+              </div>
             </div>
-            <div className="min-w-0 flex-1">
-              <p className="truncate text-sm font-medium text-stone-900 dark:text-stone-100">
-                {user?.name}
-              </p>
-              <p className="truncate text-xs text-stone-500">{user?.email}</p>
-            </div>
+            <button
+              onClick={logout}
+              className="neu-btn flex w-full items-center justify-center gap-2 rounded-xl px-3 py-2 text-xs font-medium text-slate-700 dark:text-slate-200"
+            >
+              <LogOut className="h-3.5 w-3.5" />
+              Cerrar sesión
+            </button>
           </div>
-          <button
-            onClick={logout}
-            className="flex w-full items-center justify-center gap-2 rounded-lg border border-stone-200 px-3 py-1.5 text-xs font-medium text-stone-700 transition hover:bg-stone-100 dark:border-stone-800 dark:text-stone-300 dark:hover:bg-stone-900 dark:hover:text-white"
-          >
-            <LogOut className="h-3.5 w-3.5" />
-            Cerrar sesión
-          </button>
         </div>
       </aside>
 
       {/* Main Column */}
       <div className="flex min-w-0 flex-1 flex-col">
         {/* Mobile Top App Bar */}
-        <header className="sticky top-0 z-30 border-b border-stone-200 bg-white/95 px-4 py-3 backdrop-blur dark:border-stone-800 dark:bg-stone-950/95 md:hidden">
+        <header className="neu-bg sticky top-0 z-30 border-b neu-divider px-4 py-3 md:hidden">
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-2.5">
-              <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-stone-900 text-stone-50 dark:bg-stone-100 dark:text-stone-900">
+              <div className="neu-card-sm flex h-9 w-9 items-center justify-center rounded-xl text-slate-800 dark:text-slate-100">
                 <Wallet className="h-4 w-4" />
               </div>
-              <span className="text-base font-semibold tracking-tight text-stone-900 dark:text-white">
+              <span className="text-base font-bold tracking-tight text-slate-800 dark:text-white">
                 {currentTitle}
               </span>
             </div>
 
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-2.5">
               <Link
                 to="/rates"
-                className="tabular-nums rounded-full border border-stone-200 bg-stone-100 px-2.5 py-1 text-[11px] font-medium text-stone-800 dark:border-stone-800 dark:bg-stone-900 dark:text-stone-200"
+                className="neu-inset-sm tabular-nums rounded-full px-3 py-1.5 text-[11px] font-semibold text-slate-700 dark:text-slate-200"
               >
                 BCV {rates?.bcvUsd ? `Bs. ${rates.bcvUsd.rate.toFixed(2)}` : '—'}
               </Link>
               <button
                 onClick={toggleTheme}
                 aria-label="Cambiar tema"
-                className="flex h-8 w-8 items-center justify-center rounded-full border border-stone-200 bg-stone-50 text-stone-700 dark:border-stone-800 dark:bg-stone-900 dark:text-stone-300"
+                className="neu-btn flex h-9 w-9 items-center justify-center rounded-full text-slate-700 dark:text-slate-200"
               >
                 {theme === 'dark' ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
               </button>
@@ -161,25 +167,25 @@ export default function Layout() {
         </header>
 
         {/* Desktop Top Header */}
-        <header className="hidden border-b border-stone-200 bg-white/90 px-6 py-3 backdrop-blur dark:border-stone-800 dark:bg-stone-950/90 md:block lg:px-8">
-          <div className="flex w-full flex-wrap items-center justify-between gap-3">
-            <p className="text-xs text-stone-500 dark:text-stone-400">
+        <header className="hidden neu-bg px-6 pt-5 pb-2 md:block lg:px-8 xl:px-10">
+          <div className="neu-card-sm flex w-full flex-wrap items-center justify-between gap-3 rounded-2xl px-5 py-3">
+            <p className="text-xs text-slate-500 dark:text-slate-400">
               Sesión activa:{' '}
-              <span className="font-medium text-stone-900 dark:text-stone-100">{user?.name}</span>
+              <span className="font-semibold text-slate-800 dark:text-slate-100">{user?.name}</span>
             </p>
-            <div className="flex flex-wrap items-center gap-2 text-xs">
-              <span className="tabular-nums rounded-md border border-stone-200 bg-stone-50 px-2.5 py-1 font-medium text-stone-800 dark:border-stone-800 dark:bg-stone-900 dark:text-stone-200">
+            <div className="flex flex-wrap items-center gap-2.5 text-xs">
+              <span className="neu-inset-sm tabular-nums rounded-full px-3 py-1 font-semibold text-slate-700 dark:text-slate-200">
                 BCV USD: {rates?.bcvUsd ? `Bs. ${rates.bcvUsd.rate.toFixed(2)}` : '—'}
               </span>
               {rates?.bcvEur && (
-                <span className="tabular-nums rounded-md border border-stone-200 bg-stone-50 px-2.5 py-1 text-stone-600 dark:border-stone-800 dark:bg-stone-900 dark:text-stone-300">
+                <span className="neu-inset-sm tabular-nums rounded-full px-3 py-1 text-slate-600 dark:text-slate-300">
                   BCV EUR: Bs. {rates.bcvEur.rate.toFixed(2)}
                 </span>
               )}
               <button
                 onClick={toggleTheme}
                 title={theme === 'dark' ? 'Cambiar a modo claro' : 'Cambiar a modo oscuro'}
-                className="inline-flex items-center gap-1.5 rounded-md border border-stone-200 bg-stone-50 px-2.5 py-1 text-stone-700 transition hover:bg-stone-100 dark:border-stone-800 dark:bg-stone-900 dark:text-stone-300 dark:hover:bg-stone-800"
+                className="neu-btn inline-flex items-center gap-1.5 rounded-full px-3 py-1 font-medium text-slate-700 dark:text-slate-200"
               >
                 {theme === 'dark' ? <Sun className="h-3.5 w-3.5" /> : <Moon className="h-3.5 w-3.5" />}
                 {theme === 'dark' ? 'Claro' : 'Oscuro'}
@@ -188,8 +194,8 @@ export default function Layout() {
           </div>
         </header>
 
-        {/* Page Content (extra bottom padding on mobile for bottom nav) */}
-        <main className="w-full flex-1 px-4 pt-4 pb-24 sm:px-6 md:py-6 lg:px-8 xl:px-10">
+        {/* Page Content */}
+        <main className="w-full flex-1 px-4 pt-5 pb-28 sm:px-6 md:py-6 lg:px-8 xl:px-10">
           <Outlet />
         </main>
       </div>
@@ -197,44 +203,44 @@ export default function Layout() {
       {/* Mobile "Más" Bottom Sheet */}
       {moreOpen && (
         <div
-          className="fixed inset-0 z-50 flex items-end bg-black/50 backdrop-blur-[1px] md:hidden"
+          className="fixed inset-0 z-50 flex items-end bg-black/45 backdrop-blur-[2px] md:hidden"
           onClick={() => setMoreOpen(false)}
         >
           <div
-            className="safe-bottom w-full rounded-t-2xl border-t border-stone-200 bg-white p-5 dark:border-stone-800 dark:bg-stone-900"
+            className="neu-card safe-bottom w-full rounded-t-3xl p-5"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="mb-4 flex items-center justify-between">
               <div className="flex items-center gap-3">
-                <div className="flex h-10 w-10 items-center justify-center rounded-full bg-stone-200 text-xs font-semibold text-stone-700 dark:bg-stone-800 dark:text-stone-200">
+                <div className="neu-inset-sm flex h-10 w-10 items-center justify-center rounded-full text-xs font-bold text-slate-700 dark:text-slate-200">
                   {user?.name?.slice(0, 2).toUpperCase() || 'US'}
                 </div>
                 <div>
-                  <p className="text-sm font-semibold text-stone-900 dark:text-white">
+                  <p className="text-sm font-semibold text-slate-800 dark:text-white">
                     {user?.name}
                   </p>
-                  <p className="text-xs text-stone-500">{user?.email}</p>
+                  <p className="text-xs text-slate-500 dark:text-slate-400">{user?.email}</p>
                 </div>
               </div>
               <button
                 onClick={() => setMoreOpen(false)}
                 aria-label="Cerrar menú"
-                className="flex h-9 w-9 items-center justify-center rounded-full bg-stone-100 text-stone-600 dark:bg-stone-800 dark:text-stone-300"
+                className="neu-btn flex h-9 w-9 items-center justify-center rounded-full text-slate-600 dark:text-slate-300"
               >
                 <X className="h-4 w-4" />
               </button>
             </div>
 
-            <div className="space-y-1.5">
+            <div className="space-y-2.5">
               {mobileMoreItems.map(({ to, label, icon: Icon }) => (
                 <NavLink
                   key={to}
                   to={to}
                   className={({ isActive }) =>
-                    `flex min-h-[48px] items-center gap-3 rounded-xl px-4 text-sm font-medium ${
+                    `flex min-h-[50px] items-center gap-3 rounded-2xl px-4 text-sm font-medium ${
                       isActive
-                        ? 'bg-stone-900 text-white dark:bg-stone-800'
-                        : 'bg-stone-50 text-stone-800 active:bg-stone-200 dark:bg-stone-950 dark:text-stone-200'
+                        ? 'neu-inset text-slate-900 dark:text-white'
+                        : 'neu-btn text-slate-700 dark:text-slate-200'
                     }`
                   }
                 >
@@ -246,7 +252,7 @@ export default function Layout() {
 
             <button
               onClick={logout}
-              className="mt-4 flex min-h-[48px] w-full items-center justify-center gap-2 rounded-xl border border-stone-200 text-sm font-medium text-rose-600 active:bg-stone-100 dark:border-stone-800 dark:text-rose-400"
+              className="neu-btn mt-4 flex min-h-[48px] w-full items-center justify-center gap-2 rounded-2xl text-sm font-semibold text-rose-600 dark:text-rose-400"
             >
               <LogOut className="h-4 w-4" />
               Cerrar sesión
@@ -255,18 +261,20 @@ export default function Layout() {
         </div>
       )}
 
-      {/* Mobile Bottom Tab Bar */}
+      {/* Mobile Neumorphic Bottom Tab Bar */}
       <nav
         aria-label="Navegación móvil"
-        className="safe-bottom fixed inset-x-0 bottom-0 z-40 border-t border-stone-200 bg-white/95 px-2 pt-1.5 backdrop-blur dark:border-stone-800 dark:bg-stone-950/95 md:hidden"
+        className="neu-card safe-bottom fixed inset-x-0 bottom-0 z-40 rounded-t-3xl px-2 pt-2 md:hidden"
       >
         <div className="grid grid-cols-5 items-end">
           <NavLink
             to="/"
             end
             className={({ isActive }) =>
-              `flex flex-col items-center justify-center gap-0.5 py-1.5 text-[11px] font-medium ${
-                isActive ? 'text-stone-900 dark:text-white' : 'text-stone-400 dark:text-stone-500'
+              `mx-1 flex flex-col items-center justify-center gap-0.5 rounded-2xl py-2 text-[11px] font-medium transition ${
+                isActive
+                  ? 'neu-inset-sm text-slate-900 dark:text-white'
+                  : 'text-slate-500 dark:text-slate-400'
               }`
             }
           >
@@ -277,8 +285,10 @@ export default function Layout() {
           <NavLink
             to="/transactions"
             className={({ isActive }) =>
-              `flex flex-col items-center justify-center gap-0.5 py-1.5 text-[11px] font-medium ${
-                isActive ? 'text-stone-900 dark:text-white' : 'text-stone-400 dark:text-stone-500'
+              `mx-1 flex flex-col items-center justify-center gap-0.5 rounded-2xl py-2 text-[11px] font-medium transition ${
+                isActive
+                  ? 'neu-inset-sm text-slate-900 dark:text-white'
+                  : 'text-slate-500 dark:text-slate-400'
               }`
             }
           >
@@ -286,16 +296,16 @@ export default function Layout() {
             <span>Movimientos</span>
           </NavLink>
 
-          {/* Center Elevated AI Scan Button */}
+          {/* Center Elevated Neumorphic Scan Button */}
           <div className="flex flex-col items-center justify-end">
             <NavLink
               to="/scan"
               aria-label="Escanear recibo con IA"
-              className="mb-0.5 -mt-5 flex h-13 w-13 items-center justify-center rounded-full bg-stone-900 text-stone-50 shadow-lg ring-4 ring-stone-50 active:scale-95 dark:bg-stone-100 dark:text-stone-950 dark:ring-stone-950"
+              className="neu-btn-primary mb-1 -mt-6 flex h-14 w-14 items-center justify-center rounded-full active:scale-95"
             >
               <Camera className="h-6 w-6" />
             </NavLink>
-            <span className="pb-1 text-[10px] font-medium text-stone-700 dark:text-stone-300">
+            <span className="pb-1 text-[10px] font-semibold text-slate-600 dark:text-slate-300">
               Escanear
             </span>
           </div>
@@ -303,8 +313,10 @@ export default function Layout() {
           <NavLink
             to="/debts"
             className={({ isActive }) =>
-              `flex flex-col items-center justify-center gap-0.5 py-1.5 text-[11px] font-medium ${
-                isActive ? 'text-stone-900 dark:text-white' : 'text-stone-400 dark:text-stone-500'
+              `mx-1 flex flex-col items-center justify-center gap-0.5 rounded-2xl py-2 text-[11px] font-medium transition ${
+                isActive
+                  ? 'neu-inset-sm text-slate-900 dark:text-white'
+                  : 'text-slate-500 dark:text-slate-400'
               }`
             }
           >
@@ -315,10 +327,10 @@ export default function Layout() {
           <button
             type="button"
             onClick={() => setMoreOpen(true)}
-            className={`flex flex-col items-center justify-center gap-0.5 py-1.5 text-[11px] font-medium ${
+            className={`mx-1 flex flex-col items-center justify-center gap-0.5 rounded-2xl py-2 text-[11px] font-medium transition ${
               moreOpen || isMoreRouteActive
-                ? 'text-stone-900 dark:text-white'
-                : 'text-stone-400 dark:text-stone-500'
+                ? 'neu-inset-sm text-slate-900 dark:text-white'
+                : 'text-slate-500 dark:text-slate-400'
             }`}
           >
             <Menu className="h-5 w-5" />

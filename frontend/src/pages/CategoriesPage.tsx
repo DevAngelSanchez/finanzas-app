@@ -7,7 +7,7 @@ export default function CategoriesPage() {
   const [categories, setCategories] = useState<Category[]>([]);
   const [filter, setFilter] = useState<CategoryType>('EXPENSE');
   const [name, setName] = useState('');
-  const [color, setColor] = useState('#57534e');
+  const [color, setColor] = useState('#475569');
   const [error, setError] = useState<string | null>(null);
 
   const loadCategories = async () => {
@@ -44,30 +44,30 @@ export default function CategoriesPage() {
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <h1 className="text-xl font-semibold text-stone-900 dark:text-white">Categorías</h1>
-          <p className="text-sm text-stone-500 dark:text-stone-400">
+        <div className="hidden md:block">
+          <h1 className="text-xl font-bold text-slate-800 dark:text-white">Categorías</h1>
+          <p className="text-sm text-slate-500 dark:text-slate-400">
             Personaliza tus categorías de gastos e ingresos.
           </p>
         </div>
 
-        <div className="inline-flex rounded-lg border border-stone-200 bg-stone-100 p-1 text-sm dark:border-stone-800 dark:bg-stone-900">
+        <div className="neu-inset inline-flex rounded-2xl p-1 text-sm">
           <button
             onClick={() => setFilter('EXPENSE')}
-            className={`rounded-md px-4 py-1.5 font-medium transition ${
+            className={`rounded-xl px-5 py-1.5 font-semibold transition ${
               filter === 'EXPENSE'
-                ? 'bg-white text-stone-900 shadow-xs dark:bg-stone-800 dark:text-white'
-                : 'text-stone-500 hover:text-stone-800 dark:text-stone-400'
+                ? 'neu-card-sm text-slate-900 dark:text-white'
+                : 'text-slate-500'
             }`}
           >
             Gastos
           </button>
           <button
             onClick={() => setFilter('INCOME')}
-            className={`rounded-md px-4 py-1.5 font-medium transition ${
+            className={`rounded-xl px-5 py-1.5 font-semibold transition ${
               filter === 'INCOME'
-                ? 'bg-white text-stone-900 shadow-xs dark:bg-stone-800 dark:text-white'
-                : 'text-stone-500 hover:text-stone-800 dark:text-stone-400'
+                ? 'neu-card-sm text-slate-900 dark:text-white'
+                : 'text-slate-500'
             }`}
           >
             Ingresos
@@ -75,10 +75,7 @@ export default function CategoriesPage() {
         </div>
       </div>
 
-      <form
-        onSubmit={handleCreate}
-        className="flex flex-wrap items-center gap-3 rounded-xl border border-stone-200 bg-white p-4 dark:border-stone-800 dark:bg-stone-900/60"
-      >
+      <form onSubmit={handleCreate} className="neu-card flex flex-wrap items-center gap-3 rounded-3xl p-4">
         <input
           type="text"
           required
@@ -86,17 +83,17 @@ export default function CategoriesPage() {
           value={name}
           onChange={(e) => setName(e.target.value)}
           placeholder={`Nueva categoría de ${filter === 'EXPENSE' ? 'gasto' : 'ingreso'}...`}
-          className="min-w-[220px] flex-1 rounded-lg border border-stone-300 bg-white px-3.5 py-2 text-sm text-stone-900 outline-none focus:border-stone-500 dark:border-stone-800 dark:bg-stone-950 dark:text-white"
+          className="neu-input h-10 min-w-[200px] flex-1 rounded-xl px-3.5 text-sm"
         />
         <input
           type="color"
           value={color}
           onChange={(e) => setColor(e.target.value)}
-          className="h-9 w-11 cursor-pointer rounded-lg border border-stone-300 bg-white p-1 dark:border-stone-800 dark:bg-stone-950"
+          className="neu-inset-sm h-10 w-12 cursor-pointer rounded-xl p-1"
         />
         <button
           type="submit"
-          className="inline-flex items-center gap-1.5 rounded-lg bg-stone-900 px-4 py-2 text-sm font-medium text-stone-50 hover:bg-stone-800 dark:bg-stone-100 dark:text-stone-950 dark:hover:bg-white"
+          className="neu-btn-primary inline-flex h-10 items-center gap-1.5 rounded-xl px-4 text-sm font-semibold"
         >
           <Plus className="h-4 w-4" />
           Agregar
@@ -104,24 +101,24 @@ export default function CategoriesPage() {
         {error && <p className="w-full text-xs text-rose-600 dark:text-rose-400">{error}</p>}
       </form>
 
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+      <div className="grid gap-3.5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
         {visible.map((cat) => (
           <div
             key={cat.id}
-            className="flex items-center justify-between rounded-xl border border-stone-200 bg-white px-4 py-3 dark:border-stone-800 dark:bg-stone-900/50"
+            className="neu-card-sm flex items-center justify-between rounded-2xl px-4 py-3.5"
           >
             <div className="flex items-center gap-3">
               <span
-                className="h-3 w-3 rounded-full"
-                style={{ backgroundColor: cat.color || '#57534e' }}
+                className="h-3.5 w-3.5 rounded-full shadow-xs"
+                style={{ backgroundColor: cat.color || '#475569' }}
               />
-              <span className="text-sm font-medium text-stone-900 dark:text-stone-100">
+              <span className="text-sm font-semibold text-slate-800 dark:text-slate-100">
                 {cat.name}
               </span>
             </div>
             <button
               onClick={() => handleDelete(cat.id)}
-              className="rounded-md p-1.5 text-stone-400 hover:bg-stone-100 hover:text-rose-600 dark:hover:bg-stone-800 dark:hover:text-rose-400"
+              className="neu-btn rounded-xl p-1.5 text-slate-500 hover:text-rose-600"
             >
               <Trash2 className="h-4 w-4" />
             </button>

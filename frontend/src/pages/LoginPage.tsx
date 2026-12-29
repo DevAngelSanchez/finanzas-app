@@ -37,31 +37,33 @@ export default function LoginPage() {
   };
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-stone-50 px-4 py-10 text-stone-900 dark:bg-stone-950 dark:text-stone-100">
-      <div className="w-full max-w-md rounded-xl border border-stone-200 bg-white p-8 shadow-xs dark:border-stone-800 dark:bg-stone-900/70">
-        <div className="mb-6 flex items-center gap-3">
-          <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-stone-900 text-stone-50 dark:bg-stone-100 dark:text-stone-900">
-            <Wallet className="h-5 w-5" />
+    <div className="neu-bg flex min-h-screen items-center justify-center px-4 py-10">
+      <div className="neu-card w-full max-w-md rounded-3xl p-8">
+        <div className="mb-7 flex items-center gap-3.5">
+          <div className="neu-card-sm flex h-12 w-12 items-center justify-center rounded-2xl text-slate-800 dark:text-slate-100">
+            <Wallet className="h-6 w-6" />
           </div>
           <div>
-            <h1 className="text-base font-semibold text-stone-900 dark:text-white">Finanzas App</h1>
-            <p className="text-xs text-stone-500 dark:text-stone-400">
+            <h1 className="text-lg font-bold tracking-tight text-slate-800 dark:text-white">
+              Finanzas App
+            </h1>
+            <p className="text-xs text-slate-500 dark:text-slate-400">
               Control multi-moneda · Base USD
             </p>
           </div>
         </div>
 
-        <div className="mb-6 grid grid-cols-2 rounded-lg bg-stone-100 p-1 text-sm dark:bg-stone-950">
+        <div className="neu-inset mb-6 grid grid-cols-2 rounded-2xl p-1.5 text-sm">
           <button
             type="button"
             onClick={() => {
               setMode('login');
               setError(null);
             }}
-            className={`rounded-md py-2 font-medium transition ${
+            className={`rounded-xl py-2 font-semibold transition ${
               mode === 'login'
-                ? 'bg-white text-stone-900 shadow-xs dark:bg-stone-800 dark:text-white'
-                : 'text-stone-500 hover:text-stone-800 dark:text-stone-400 dark:hover:text-stone-200'
+                ? 'neu-card-sm text-slate-900 dark:text-white'
+                : 'text-slate-500 hover:text-slate-800 dark:text-slate-400'
             }`}
           >
             Iniciar sesión
@@ -72,10 +74,10 @@ export default function LoginPage() {
               setMode('register');
               setError(null);
             }}
-            className={`rounded-md py-2 font-medium transition ${
+            className={`rounded-xl py-2 font-semibold transition ${
               mode === 'register'
-                ? 'bg-white text-stone-900 shadow-xs dark:bg-stone-800 dark:text-white'
-                : 'text-stone-500 hover:text-stone-800 dark:text-stone-400 dark:hover:text-stone-200'
+                ? 'neu-card-sm text-slate-900 dark:text-white'
+                : 'text-slate-500 hover:text-slate-800 dark:text-slate-400'
             }`}
           >
             Crear cuenta
@@ -85,7 +87,7 @@ export default function LoginPage() {
         <form onSubmit={handleSubmit} className="space-y-4">
           {mode === 'register' && (
             <div>
-              <label className="mb-1 block text-xs font-medium text-stone-700 dark:text-stone-300">
+              <label className="mb-1.5 block text-xs font-medium text-slate-600 dark:text-slate-400">
                 Nombre
               </label>
               <input
@@ -95,13 +97,13 @@ export default function LoginPage() {
                 value={name}
                 onChange={(e) => setName(e.target.value)}
                 placeholder="Tu nombre"
-                className="w-full rounded-lg border border-stone-300 bg-white px-3.5 py-2.5 text-sm text-stone-900 outline-none focus:border-stone-500 dark:border-stone-800 dark:bg-stone-950 dark:text-white"
+                className="neu-input h-11 w-full rounded-xl px-4 text-sm"
               />
             </div>
           )}
 
           <div>
-            <label className="mb-1 block text-xs font-medium text-stone-700 dark:text-stone-300">
+            <label className="mb-1.5 block text-xs font-medium text-slate-600 dark:text-slate-400">
               Correo electrónico
             </label>
             <input
@@ -110,12 +112,12 @@ export default function LoginPage() {
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               placeholder="correo@ejemplo.com"
-              className="w-full rounded-lg border border-stone-300 bg-white px-3.5 py-2.5 text-sm text-stone-900 outline-none focus:border-stone-500 dark:border-stone-800 dark:bg-stone-950 dark:text-white"
+              className="neu-input h-11 w-full rounded-xl px-4 text-sm"
             />
           </div>
 
           <div>
-            <label className="mb-1 block text-xs font-medium text-stone-700 dark:text-stone-300">
+            <label className="mb-1.5 block text-xs font-medium text-slate-600 dark:text-slate-400">
               Contraseña
             </label>
             <input
@@ -125,12 +127,12 @@ export default function LoginPage() {
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               placeholder="Mínimo 6 caracteres"
-              className="w-full rounded-lg border border-stone-300 bg-white px-3.5 py-2.5 text-sm text-stone-900 outline-none focus:border-stone-500 dark:border-stone-800 dark:bg-stone-950 dark:text-white"
+              className="neu-input h-11 w-full rounded-xl px-4 text-sm"
             />
           </div>
 
           {error && (
-            <div className="rounded-lg border border-rose-300 bg-rose-50 px-3.5 py-2.5 text-xs text-rose-700 dark:border-rose-500/40 dark:bg-rose-500/10 dark:text-rose-300">
+            <div className="neu-inset-sm rounded-xl px-4 py-2.5 text-xs font-medium text-rose-600 dark:text-rose-400">
               {error}
             </div>
           )}
@@ -138,7 +140,7 @@ export default function LoginPage() {
           <button
             type="submit"
             disabled={submitting}
-            className="w-full rounded-lg bg-stone-900 py-2.5 text-sm font-medium text-stone-50 transition hover:bg-stone-800 disabled:opacity-60 dark:bg-stone-100 dark:text-stone-950 dark:hover:bg-white"
+            className="neu-btn-primary mt-2 h-11 w-full rounded-2xl text-sm font-semibold disabled:opacity-60"
           >
             {submitting
               ? 'Procesando...'
@@ -148,16 +150,16 @@ export default function LoginPage() {
           </button>
         </form>
 
-        <div className="my-5 flex items-center gap-3 text-xs text-stone-400">
-          <div className="h-px flex-1 bg-stone-200 dark:bg-stone-800" />
+        <div className="my-6 flex items-center gap-3 text-xs text-slate-400">
+          <div className="h-px flex-1 bg-slate-300/60 dark:bg-slate-700/60" />
           o continúa con
-          <div className="h-px flex-1 bg-stone-200 dark:bg-stone-800" />
+          <div className="h-px flex-1 bg-slate-300/60 dark:bg-slate-700/60" />
         </div>
 
         {googleEnabled ? (
           <a
             href={`${API_URL}/auth/google`}
-            className="flex w-full items-center justify-center gap-2 rounded-lg border border-stone-300 bg-white py-2.5 text-sm font-medium text-stone-800 transition hover:bg-stone-50 dark:border-stone-700 dark:bg-stone-950 dark:text-white dark:hover:bg-stone-800"
+            className="neu-btn flex h-11 w-full items-center justify-center gap-2 rounded-2xl text-sm font-semibold text-slate-800 dark:text-white"
           >
             Continuar con Google
           </a>
@@ -166,7 +168,7 @@ export default function LoginPage() {
             type="button"
             disabled
             title="Configura GOOGLE_CLIENT_ID y GOOGLE_CLIENT_SECRET en backend/.env para activar"
-            className="flex w-full cursor-not-allowed items-center justify-center gap-2 rounded-lg border border-stone-200 bg-stone-50 py-2.5 text-xs font-medium text-stone-400 dark:border-stone-800 dark:bg-stone-950/60 dark:text-stone-500"
+            className="neu-inset-sm flex h-11 w-full cursor-not-allowed items-center justify-center gap-2 rounded-2xl text-xs font-medium text-slate-400"
           >
             Google OAuth (configurar en backend/.env)
           </button>
