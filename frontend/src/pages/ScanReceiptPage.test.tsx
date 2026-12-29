@@ -1,3 +1,4 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -66,10 +67,13 @@ describe('ScanReceiptPage', () => {
       return { ok: true, status: 200, json: async () => ({}) } as Response;
     });
 
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     render(
-      <MemoryRouter>
-        <ScanReceiptPage />
-      </MemoryRouter>,
+      <QueryClientProvider client={qc}>
+        <MemoryRouter>
+          <ScanReceiptPage />
+        </MemoryRouter>
+      </QueryClientProvider>,
     );
 
     const input = screen.getByTestId('receipt-file-input');

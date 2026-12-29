@@ -18,8 +18,7 @@ import {
 import MobileSheet from './MobileSheet';
 import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
-import { apiRequest } from '../lib/api';
-import type { LatestRates } from '../types';
+import { useLatestRatesQuery } from '../lib/queries';
 
 const desktopNavItems = [
   { to: '/', label: 'Resumen', icon: LayoutDashboard, end: true },
@@ -54,14 +53,8 @@ export default function Layout() {
   const { user, logout } = useAuth();
   const { theme, toggleTheme } = useTheme();
   const location = useLocation();
-  const [rates, setRates] = useState<LatestRates | null>(null);
+  const { data: rates = null } = useLatestRatesQuery();
   const [moreOpen, setMoreOpen] = useState(false);
-
-  useEffect(() => {
-    apiRequest<LatestRates>('/exchange-rates/latest')
-      .then(setRates)
-      .catch(() => {});
-  }, []);
 
   useEffect(() => {
     setMoreOpen(false);

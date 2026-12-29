@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { useSearchParams } from 'react-router-dom';
+import { useQueryClient } from '@tanstack/react-query';
 import { ChevronRight, Plus, Trash2 } from 'lucide-react';
 import ConfirmModal from '../components/ConfirmModal';
 import MobileSheet from '../components/MobileSheet';
@@ -8,12 +9,18 @@ import TransactionDetailModal from '../components/TransactionDetailModal';
 import { useToast } from '../context/ToastContext';
 import { apiRequest } from '../lib/api';
 import { formatMoney } from '../lib/currency';
+import {
+  invalidateAfterCategoryChange,
+  invalidateAfterTransactionChange,
+  useCategoriesQuery,
+} from '../lib/queries';
 import type { Category, CategoryType, Transaction, TransactionsResponse } from '../types';
 
 export default function CategoriesPage() {
   const toast = useToast();
+  const queryClient = useQueryClient();
   const [searchParams, setSearchParams] = useSearchParams();
-  const [categories, setCategories] = useState<Category[]>([]);
+  const { data: categories = [] } = useCategoriesQuery();
   const [filter, setFilter] = useState<CategoryType>('EXPENSE');
   const [mobileCreateOpen, setMobileCreateOpen] = useState(false);
   const [name, setName] = useState('');
@@ -26,12 +33,6 @@ export default function CategoriesPage() {
   const [loadingDetail, setLoadingDetail] = useState(false);
   const [selectedTx, setSelectedTx] = useState<Transaction | null>(null);
   const [deletingCategory, setDeletingCategory] = useState<Category | null>(null);
-
-  const loadCategories = useCallback(async () => {
-    const data = await apiRequest<Category[]>('/categories');
-    setCategories(data);
-    return data;
-  }, []);
 
   const openCategoryDetail = useCallback(async (cat: Category) => {
     setSelectedCategory(cat);
@@ -48,17 +49,15 @@ export default function CategoriesPage() {
   }, []);
 
   useEffect(() => {
-    void loadCategories().then((cats) => {
-      const preselectedId = searchParams.get('selected');
-      if (preselectedId) {
-        const match = cats.find((c) => c.id === preselectedId);
-        if (match) {
-          void openCategoryDetail(match);
-        }
-        setSearchParams({}, { replace: true });
+    const preselectedId = searchParams.get('selected');
+    if (preselectedId && categories.length > 0) {
+      const match = categories.find((c) => c.id === preselectedId);
+      if (match) {
+        void openCategoryDetail(match);
       }
-    });
-  }, [loadCategories, openCategoryDetail, searchParams, setSearchParams]);
+      setSearchParams({}, { replace: true });
+    }
+  }, [categories, openCategoryDetail, searchParams, setSearchParams]);
 
   const handleCreate = async (e: FormEvent) => {
     e.preventDefault();
@@ -70,7 +69,7 @@ export default function CategoriesPage() {
       });
       setName('');
       setMobileCreateOpen(false);
-      await loadCategories();
+      await invalidateAfterCategoryChange(queryClient);
       toast.success('Categoría creada correctamente.');
     } catch (err) {
       setError(err instanceof Error ? err.message : 'No se pudo crear la categoría.');
@@ -82,13 +81,14 @@ export default function CategoriesPage() {
     await apiRequest(`/categories/${deletingCategory.id}`, { method: 'DELETE' });
     if (selectedCategory?.id === deletingCategory.id) setSelectedCategory(null);
     setDeletingCategory(null);
-    await loadCategories();
+    await invalidateAfterCategoryChange(queryClient);
     toast.success('Categoría eliminada. Los movimientos asociados quedaron desenlazados.');
   };
 
   const handleDeleteTx = async (id: string) => {
     await apiRequest(`/transactions/${id}`, { method: 'DELETE' });
     setSelectedTx(null);
+    await invalidateAfterTransactionChange(queryClient);
     toast.success('Movimiento eliminado correctamente.');
     if (selectedCategory) {
       await openCategoryDetail(selectedCategory);

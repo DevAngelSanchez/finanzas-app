@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react';
 import { apiRequest, getStoredToken, setStoredToken } from '../lib/api';
+import { queryClient } from '../lib/queryClient';
 import type { AuthResponse, User } from '../types';
 
 const INACTIVITY_LIMIT_MS = 5 * 60 * 1000; // 5 minutos
@@ -30,6 +31,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const expireSession = useCallback(() => {
     setStoredToken(null);
     localStorage.removeItem(LAST_ACTIVITY_KEY);
+    queryClient.clear();
     setUser(null);
     setSessionExpiredNotice('Tu sesión se cerró automáticamente tras 5 minutos de inactividad.');
   }, []);
@@ -114,6 +116,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       method: 'POST',
       body: JSON.stringify({ email, password }),
     });
+    queryClient.clear();
     setStoredToken(res.accessToken);
     setSessionExpiredNotice(null);
     touchActivity();
@@ -125,6 +128,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       method: 'POST',
       body: JSON.stringify({ name, email, password }),
     });
+    queryClient.clear();
     setStoredToken(res.accessToken);
     setSessionExpiredNotice(null);
     touchActivity();
@@ -133,6 +137,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const completeOAuthLogin = useCallback(
     async (token: string) => {
+      queryClient.clear();
       setStoredToken(token);
       setSessionExpiredNotice(null);
       touchActivity();
@@ -145,6 +150,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const logout = () => {
     setStoredToken(null);
     localStorage.removeItem(LAST_ACTIVITY_KEY);
+    queryClient.clear();
     setSessionExpiredNotice(null);
     setUser(null);
   };

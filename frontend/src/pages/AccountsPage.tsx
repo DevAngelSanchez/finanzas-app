@@ -1,4 +1,5 @@
-import { useEffect, useState, type FormEvent } from 'react';
+import { useState, type FormEvent } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import { ChevronRight, Plus, Trash2 } from 'lucide-react';
 import ConfirmModal from '../components/ConfirmModal';
 import MobileSheet from '../components/MobileSheet';
@@ -8,6 +9,11 @@ import { useToast } from '../context/ToastContext';
 import { apiRequest } from '../lib/api';
 import { formatMoney } from '../lib/currency';
 import { parseDecimal, sanitizeDecimalInput } from '../lib/number';
+import {
+  invalidateAfterAccountChange,
+  invalidateAfterTransactionChange,
+  useAccountsQuery,
+} from '../lib/queries';
 import type { Account, AccountType, Currency, Transaction, TransactionsResponse } from '../types';
 
 const typeLabels: Record<AccountType, string> = {
@@ -19,7 +25,8 @@ const typeLabels: Record<AccountType, string> = {
 
 export default function AccountsPage() {
   const toast = useToast();
-  const [accounts, setAccounts] = useState<Account[]>([]);
+  const queryClient = useQueryClient();
+  const { data: accounts = [] } = useAccountsQuery();
   const [mobileCreateOpen, setMobileCreateOpen] = useState(false);
   const [name, setName] = useState('');
   const [type, setType] = useState<AccountType>('BANK');
@@ -35,11 +42,6 @@ export default function AccountsPage() {
   const [selectedTx, setSelectedTx] = useState<Transaction | null>(null);
   const [deletingAccount, setDeletingAccount] = useState<Account | null>(null);
 
-  const loadAccounts = async () => {
-    const data = await apiRequest<Account[]>('/accounts');
-    setAccounts(data);
-  };
-
   const openAccountDetail = async (acc: Account) => {
     setSelectedAccount(acc);
     setLoadingAccountDetail(true);
@@ -53,10 +55,6 @@ export default function AccountsPage() {
       setLoadingAccountDetail(false);
     }
   };
-
-  useEffect(() => {
-    void loadAccounts();
-  }, []);
 
   const handleCreate = async (e: FormEvent) => {
     e.preventDefault();
@@ -75,7 +73,7 @@ export default function AccountsPage() {
       setName('');
       setInitialBalance('0');
       setMobileCreateOpen(false);
-      await loadAccounts();
+      await invalidateAfterAccountChange(queryClient);
       toast.success('Cuenta creada correctamente.');
     } catch (err) {
       setError(err instanceof Error ? err.message : 'No se pudo crear la cuenta.');
@@ -92,7 +90,7 @@ export default function AccountsPage() {
     );
     if (selectedAccount?.id === deletingAccount.id) setSelectedAccount(null);
     setDeletingAccount(null);
-    await loadAccounts();
+    await invalidateAfterAccountChange(queryClient);
     const removedTxs = res.deletedTransactionsCount ?? 0;
     toast.success(
       removedTxs > 0
@@ -104,6 +102,7 @@ export default function AccountsPage() {
   const handleDeleteTx = async (id: string) => {
     await apiRequest(`/transactions/${id}`, { method: 'DELETE' });
     setSelectedTx(null);
+    await invalidateAfterTransactionChange(queryClient);
     toast.success('Movimiento eliminado correctamente.');
     if (selectedAccount) {
       await openAccountDetail(selectedAccount);

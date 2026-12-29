@@ -1,5 +1,6 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
+import { useQueryClient } from '@tanstack/react-query';
 import { Download, Eye, Plus, Search, SlidersHorizontal, Trash2, Wallet, X } from 'lucide-react';
 import ConfirmModal from '../components/ConfirmModal';
 import MobileSheet from '../components/MobileSheet';
@@ -8,23 +9,20 @@ import { useToast } from '../context/ToastContext';
 import { API_URL, apiRequest, getStoredToken } from '../lib/api';
 import { buildTransactionsCsv, downloadCsv } from '../lib/csv';
 import { formatMoney } from '../lib/currency';
-import type {
-  Account,
-  Category,
-  Contact,
-  LatestRates,
-  Transaction,
-  TransactionsResponse,
-} from '../types';
+import {
+  invalidateAfterTransactionChange,
+  useAccountsQuery,
+  useCategoriesQuery,
+  useContactsQuery,
+  useLatestRatesQuery,
+  useTransactionsQuery,
+} from '../lib/queries';
+import type { Transaction } from '../types';
 
 export default function TransactionsPage() {
   const toast = useToast();
+  const queryClient = useQueryClient();
   const [searchParams, setSearchParams] = useSearchParams();
-  const [response, setResponse] = useState<TransactionsResponse | null>(null);
-  const [accounts, setAccounts] = useState<Account[]>([]);
-  const [categories, setCategories] = useState<Category[]>([]);
-  const [contacts, setContacts] = useState<Contact[]>([]);
-  const [rates, setRates] = useState<LatestRates | null>(null);
 
   const [selectedTx, setSelectedTx] = useState<Transaction | null>(null);
   const [deletingTx, setDeletingTx] = useState<Transaction | null>(null);
@@ -48,20 +46,7 @@ export default function TransactionsPage() {
     }
   }, [searchParams, setSearchParams]);
 
-  const loadReferences = useCallback(async () => {
-    const [acc, cat, con, r] = await Promise.all([
-      apiRequest<Account[]>('/accounts'),
-      apiRequest<Category[]>('/categories'),
-      apiRequest<Contact[]>('/contacts'),
-      apiRequest<LatestRates>('/exchange-rates/latest'),
-    ]);
-    setAccounts(acc);
-    setCategories(cat);
-    setContacts(con);
-    setRates(r);
-  }, []);
-
-  const loadTransactions = useCallback(async () => {
+  const queryString = useMemo(() => {
     const params = new URLSearchParams();
     if (search.trim()) params.set('search', search.trim());
     if (filterType) params.set('type', filterType);
@@ -70,18 +55,14 @@ export default function TransactionsPage() {
     if (filterFrom) params.set('from', filterFrom);
     if (filterTo) params.set('to', filterTo);
     params.set('limit', '100');
-
-    const data = await apiRequest<TransactionsResponse>(`/transactions?${params.toString()}`);
-    setResponse(data);
+    return params.toString();
   }, [search, filterType, filterCurrency, filterContactId, filterFrom, filterTo]);
 
-  useEffect(() => {
-    void loadReferences();
-  }, [loadReferences]);
-
-  useEffect(() => {
-    void loadTransactions();
-  }, [loadTransactions]);
+  const { data: accounts = [] } = useAccountsQuery();
+  const { data: categories = [] } = useCategoriesQuery();
+  const { data: contacts = [] } = useContactsQuery();
+  const { data: rates = null } = useLatestRatesQuery();
+  const { data: response = null } = useTransactionsQuery(queryString);
 
   useEffect(() => {
     if (!selectedTx?.receiptId) {
@@ -121,7 +102,7 @@ export default function TransactionsPage() {
     await apiRequest(`/transactions/${deletingTx.id}`, { method: 'DELETE' });
     if (selectedTx?.id === deletingTx.id) setSelectedTx(null);
     setDeletingTx(null);
-    await loadTransactions();
+    await invalidateAfterTransactionChange(queryClient);
     toast.success('Movimiento eliminado correctamente.');
   };
 
@@ -342,7 +323,7 @@ export default function TransactionsPage() {
             contacts={contacts}
             rates={rates}
             onSuccess={async () => {
-              await loadTransactions();
+              await invalidateAfterTransactionChange(queryClient);
               toast.success('Movimiento registrado con éxito.');
             }}
           />
@@ -686,7 +667,7 @@ export default function TransactionsPage() {
           autoFocusAmount
           onSuccess={async () => {
             setMobileNewOpen(false);
-            await loadTransactions();
+            await invalidateAfterTransactionChange(queryClient);
             toast.success('Movimiento registrado con éxito.');
           }}
         />

@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useState, type FormEvent } from 'react';
+import { useState, type FormEvent } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import { Building2, Pencil, Plus, Search, Trash2, User } from 'lucide-react';
 import ConfirmModal from '../components/ConfirmModal';
 import MobileSheet from '../components/MobileSheet';
@@ -6,15 +7,18 @@ import ResponsiveModal from '../components/ResponsiveModal';
 import { useToast } from '../context/ToastContext';
 import { apiRequest } from '../lib/api';
 import { formatMoney } from '../lib/currency';
+import { invalidateAfterContactChange, useContactsQuery } from '../lib/queries';
 import type { Contact, ContactDetail, ContactType } from '../types';
 
 export default function ContactsPage() {
   const toast = useToast();
-  const [contacts, setContacts] = useState<Contact[]>([]);
+  const queryClient = useQueryClient();
   const [selected, setSelected] = useState<ContactDetail | null>(null);
   const [filterType, setFilterType] = useState<string>('');
   const [search, setSearch] = useState('');
   const [mobileCreateOpen, setMobileCreateOpen] = useState(false);
+
+  const { data: contacts = [] } = useContactsQuery({ type: filterType, search });
 
   const [name, setName] = useState('');
   const [type, setType] = useState<ContactType>('COMPANY');
@@ -35,18 +39,6 @@ export default function ContactsPage() {
   // Delete confirmation modal state
   const [deletingContact, setDeletingContact] = useState<Contact | null>(null);
 
-  const loadContacts = useCallback(async () => {
-    const params = new URLSearchParams();
-    if (filterType) params.set('type', filterType);
-    if (search.trim()) params.set('search', search.trim());
-    const data = await apiRequest<Contact[]>(`/contacts?${params.toString()}`);
-    setContacts(data);
-  }, [filterType, search]);
-
-  useEffect(() => {
-    void loadContacts();
-  }, [loadContacts]);
-
   const handleCreate = async (e: FormEvent) => {
     e.preventDefault();
     setError(null);
@@ -64,7 +56,7 @@ export default function ContactsPage() {
       setPhone('');
       setNotes('');
       setMobileCreateOpen(false);
-      await loadContacts();
+      await invalidateAfterContactChange(queryClient);
       toast.success('Contacto creado correctamente.');
     } catch (err) {
       setError(err instanceof Error ? err.message : 'No se pudo crear el contacto.');
@@ -99,7 +91,7 @@ export default function ContactsPage() {
       });
       const updatedId = editingContact.id;
       setEditingContact(null);
-      await loadContacts();
+      await invalidateAfterContactChange(queryClient);
       if (selected?.id === updatedId) {
         const detail = await apiRequest<ContactDetail>(`/contacts/${updatedId}`);
         setSelected(detail);
@@ -122,7 +114,7 @@ export default function ContactsPage() {
     await apiRequest(`/contacts/${deletingContact.id}`, { method: 'DELETE' });
     if (selected?.id === deletingContact.id) setSelected(null);
     setDeletingContact(null);
-    await loadContacts();
+    await invalidateAfterContactChange(queryClient);
     toast.success('Contacto eliminado. Los movimientos asociados quedaron desenlazados.');
   };
 

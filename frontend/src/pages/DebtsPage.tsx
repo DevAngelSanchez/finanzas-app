@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useState, type FormEvent } from 'react';
+import { useState, type FormEvent } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import { CalendarClock, Check, Plus, Trash2, X } from 'lucide-react';
 import ConfirmModal from '../components/ConfirmModal';
 import MobileSheet from '../components/MobileSheet';
@@ -8,20 +9,18 @@ import { useToast } from '../context/ToastContext';
 import { apiRequest } from '../lib/api';
 import { formatMoney } from '../lib/currency';
 import { parseDecimal, sanitizeDecimalInput } from '../lib/number';
-import type {
-  Account,
-  Contact,
-  Currency,
-  DebtsResponse,
-  ScheduleItem,
-} from '../types';
+import {
+  invalidateAfterDebtChange,
+  useAccountsQuery,
+  useContactsQuery,
+  useDebtScheduleQuery,
+  useDebtsQuery,
+} from '../lib/queries';
+import type { Currency } from '../types';
 
 export default function DebtsPage() {
   const toast = useToast();
-  const [debtsRes, setDebtsRes] = useState<DebtsResponse | null>(null);
-  const [schedule, setSchedule] = useState<ScheduleItem[]>([]);
-  const [contacts, setContacts] = useState<Contact[]>([]);
-  const [accounts, setAccounts] = useState<Account[]>([]);
+  const queryClient = useQueryClient();
 
   const [activeTab, setActiveTab] = useState<'list' | 'schedule'>('list');
   const [filterDirection, setFilterDirection] = useState<string>('');
@@ -29,6 +28,11 @@ export default function DebtsPage() {
   const [showDesktopForm, setShowDesktopForm] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [deletingDebtId, setDeletingDebtId] = useState<string | null>(null);
+
+  const { data: debtsRes = null } = useDebtsQuery(filterDirection);
+  const { data: schedule = [] } = useDebtScheduleQuery();
+  const { data: contacts = [] } = useContactsQuery();
+  const { data: accounts = [] } = useAccountsQuery();
 
   const [payingTarget, setPayingTarget] = useState<{
     debtId: string;
@@ -40,26 +44,6 @@ export default function DebtsPage() {
   const [payAmount, setPayAmount] = useState('');
   const [payAccountId, setPayAccountId] = useState('');
   const [paying, setPaying] = useState(false);
-
-  const loadAll = useCallback(async () => {
-    const params = new URLSearchParams();
-    if (filterDirection) params.set('direction', filterDirection);
-
-    const [d, s, c, a] = await Promise.all([
-      apiRequest<DebtsResponse>(`/debts?${params.toString()}`),
-      apiRequest<ScheduleItem[]>('/debts/schedule'),
-      apiRequest<Contact[]>('/contacts'),
-      apiRequest<Account[]>('/accounts'),
-    ]);
-    setDebtsRes(d);
-    setSchedule(s);
-    setContacts(c);
-    setAccounts(a);
-  }, [filterDirection]);
-
-  useEffect(() => {
-    void loadAll();
-  }, [loadAll]);
 
   const openPayForm = (
     debtId: string,
@@ -97,7 +81,7 @@ export default function DebtsPage() {
       );
       setPayingTarget(null);
       setPayAmount('');
-      await loadAll();
+      await invalidateAfterDebtChange(queryClient);
       toast.success('Abono registrado correctamente.');
     } catch (err) {
       setError(err instanceof Error ? err.message : 'No se pudo registrar el pago.');
@@ -110,7 +94,7 @@ export default function DebtsPage() {
     if (!deletingDebtId) return;
     await apiRequest(`/debts/${deletingDebtId}`, { method: 'DELETE' });
     setDeletingDebtId(null);
-    await loadAll();
+    await invalidateAfterDebtChange(queryClient);
     toast.success('Deuda / préstamo eliminado correctamente.');
   };
 
@@ -214,7 +198,7 @@ export default function DebtsPage() {
             contacts={contacts}
             onSuccess={async () => {
               setShowDesktopForm(false);
-              await loadAll();
+              await invalidateAfterDebtChange(queryClient);
               toast.success('Préstamo / deuda registrado con éxito.');
             }}
           />
@@ -233,7 +217,7 @@ export default function DebtsPage() {
           autoFocusAmount
           onSuccess={async () => {
             setMobileCreateOpen(false);
-            await loadAll();
+            await invalidateAfterDebtChange(queryClient);
             toast.success('Préstamo / deuda registrado con éxito.');
           }}
         />

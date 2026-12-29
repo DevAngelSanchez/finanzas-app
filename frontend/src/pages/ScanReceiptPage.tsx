@@ -1,18 +1,22 @@
-import { useEffect, useState, type ChangeEvent, type FormEvent } from 'react';
+import { useState, type ChangeEvent, type FormEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { useQueryClient } from '@tanstack/react-query';
 import { Camera, Check, Image, Loader2, Trash2, Upload } from 'lucide-react';
 import { useToast } from '../context/ToastContext';
 import { apiRequest, apiUpload } from '../lib/api';
 import { estimateConversion, formatMoney } from '../lib/currency';
 import { parseDecimal, sanitizeDecimalInput } from '../lib/number';
+import {
+  invalidateAfterTransactionChange,
+  useAccountsQuery,
+  useCategoriesQuery,
+  useContactsQuery,
+  useLatestRatesQuery,
+} from '../lib/queries';
 import type {
-  Account,
-  Category,
-  Contact,
   ContactType,
   Currency,
   ExtractedReceiptItem,
-  LatestRates,
   ScanReceiptResponse,
   TransactionType,
 } from '../types';
@@ -22,10 +26,11 @@ const CURRENCIES: Currency[] = ['USD', 'VES', 'USDT', 'EUR'];
 export default function ScanReceiptPage() {
   const navigate = useNavigate();
   const toast = useToast();
-  const [accounts, setAccounts] = useState<Account[]>([]);
-  const [categories, setCategories] = useState<Category[]>([]);
-  const [contacts, setContacts] = useState<Contact[]>([]);
-  const [rates, setRates] = useState<LatestRates | null>(null);
+  const queryClient = useQueryClient();
+  const { data: accounts = [] } = useAccountsQuery();
+  const { data: categories = [] } = useCategoriesQuery();
+  const { data: contacts = [] } = useContactsQuery();
+  const { data: rates = null } = useLatestRatesQuery();
 
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const [scanning, setScanning] = useState(false);
@@ -47,22 +52,6 @@ export default function ScanReceiptPage() {
   const [createContactIfMissing, setCreateContactIfMissing] = useState(true);
   const [manualRate, setManualRate] = useState('');
   const [items, setItems] = useState<ExtractedReceiptItem[]>([]);
-
-  useEffect(() => {
-    Promise.all([
-      apiRequest<Account[]>('/accounts'),
-      apiRequest<Category[]>('/categories'),
-      apiRequest<Contact[]>('/contacts'),
-      apiRequest<LatestRates>('/exchange-rates/latest'),
-    ])
-      .then(([acc, cat, con, r]) => {
-        setAccounts(acc);
-        setCategories(cat);
-        setContacts(con);
-        setRates(r);
-      })
-      .catch(() => {});
-  }, []);
 
   const handleFileChange = async (e: ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -131,6 +120,7 @@ export default function ScanReceiptPage() {
           items,
         }),
       });
+      await invalidateAfterTransactionChange(queryClient);
       toast.success('Movimiento guardado desde el recibo.');
       navigate('/transactions');
     } catch (err) {

@@ -1,5 +1,6 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { Link } from 'react-router-dom';
+import { useQueryClient } from '@tanstack/react-query';
 import { ArrowRight, Camera, Plus, RefreshCw } from 'lucide-react';
 import QuickTransactionForm from '../components/QuickTransactionForm';
 import ResponsiveModal from '../components/ResponsiveModal';
@@ -8,16 +9,18 @@ import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import { apiRequest } from '../lib/api';
 import { formatMoney } from '../lib/currency';
-import type {
-  Account,
-  AnalyticsResponse,
-  Category,
-  Contact,
-  LatestRates,
-  ScheduleItem,
-  Transaction,
-  TransactionsResponse,
-} from '../types';
+import {
+  invalidateAfterRateChange,
+  invalidateAfterTransactionChange,
+  useAccountsQuery,
+  useAnalyticsQuery,
+  useCategoriesQuery,
+  useContactsQuery,
+  useDebtScheduleQuery,
+  useLatestRatesQuery,
+  useTransactionsQuery,
+} from '../lib/queries';
+import type { Transaction } from '../types';
 
 function getTimeGreeting(): string {
   const hour = new Date().getHours();
@@ -29,46 +32,27 @@ function getTimeGreeting(): string {
 export default function DashboardPage() {
   const { user } = useAuth();
   const toast = useToast();
-  const [accounts, setAccounts] = useState<Account[]>([]);
-  const [categories, setCategories] = useState<Category[]>([]);
-  const [contacts, setContacts] = useState<Contact[]>([]);
-  const [txData, setTxData] = useState<TransactionsResponse | null>(null);
-  const [analytics, setAnalytics] = useState<AnalyticsResponse | null>(null);
-  const [schedule, setSchedule] = useState<ScheduleItem[]>([]);
-  const [rates, setRates] = useState<LatestRates | null>(null);
+  const queryClient = useQueryClient();
+
+  const { data: accounts = [] } = useAccountsQuery();
+  const { data: categories = [] } = useCategoriesQuery();
+  const { data: contacts = [] } = useContactsQuery();
+  const { data: txData = null } = useTransactionsQuery('limit=5');
+  const { data: analytics = null } = useAnalyticsQuery(6);
+  const { data: scheduleRaw = [] } = useDebtScheduleQuery();
+  const { data: rates = null } = useLatestRatesQuery();
+
   const [syncing, setSyncing] = useState(false);
   const [newTxOpen, setNewTxOpen] = useState(false);
   const [selectedTx, setSelectedTx] = useState<Transaction | null>(null);
 
-  const loadData = async () => {
-    const [acc, cat, con, txs, an, sch, r] = await Promise.all([
-      apiRequest<Account[]>('/accounts'),
-      apiRequest<Category[]>('/categories'),
-      apiRequest<Contact[]>('/contacts'),
-      apiRequest<TransactionsResponse>('/transactions?limit=5'),
-      apiRequest<AnalyticsResponse>('/transactions/analytics?months=6'),
-      apiRequest<ScheduleItem[]>('/debts/schedule'),
-      apiRequest<LatestRates>('/exchange-rates/latest'),
-    ]);
-    setAccounts(acc);
-    setCategories(cat);
-    setContacts(con);
-    setTxData(txs);
-    setAnalytics(an);
-    setSchedule(sch.slice(0, 5));
-    setRates(r);
-  };
-
-  useEffect(() => {
-    void loadData().catch(() => {});
-  }, []);
+  const schedule = scheduleRaw.slice(0, 5);
 
   const handleSyncBcv = async () => {
     setSyncing(true);
     try {
       await apiRequest('/exchange-rates/sync', { method: 'POST' });
-      const latest = await apiRequest<LatestRates>('/exchange-rates/latest');
-      setRates(latest);
+      await invalidateAfterRateChange(queryClient);
       toast.success('Tasas BCV sincronizadas correctamente.');
     } catch {
       toast.error('No se pudieron sincronizar las tasas BCV.');
@@ -80,7 +64,7 @@ export default function DashboardPage() {
   const handleDeleteTx = async (id: string) => {
     await apiRequest(`/transactions/${id}`, { method: 'DELETE' });
     setSelectedTx(null);
-    await loadData();
+    await invalidateAfterTransactionChange(queryClient);
     toast.success('Movimiento eliminado correctamente.');
   };
 
@@ -476,7 +460,7 @@ export default function DashboardPage() {
           autoFocusAmount
           onSuccess={async () => {
             setNewTxOpen(false);
-            await loadData();
+            await invalidateAfterTransactionChange(queryClient);
             toast.success('Movimiento registrado con éxito.');
           }}
         />

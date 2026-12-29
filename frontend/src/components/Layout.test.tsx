@@ -1,3 +1,4 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -9,6 +10,7 @@ describe('Layout mobile navigation', () => {
   beforeEach(() => {
     localStorage.clear();
     vi.restoreAllMocks();
+    window.scrollTo = vi.fn();
     vi.spyOn(globalThis, 'fetch').mockResolvedValue({
       ok: true,
       status: 200,
@@ -21,18 +23,21 @@ describe('Layout mobile navigation', () => {
   });
 
   it('renders mobile bottom tab bar with central Scan button and opens Más drawer', () => {
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     render(
-      <MemoryRouter initialEntries={['/']}>
-        <ThemeProvider>
-          <AuthProvider>
-            <Routes>
-              <Route element={<Layout />}>
-                <Route path="/" element={<div>Contenido Inicio</div>} />
-              </Route>
-            </Routes>
-          </AuthProvider>
-        </ThemeProvider>
-      </MemoryRouter>,
+      <QueryClientProvider client={qc}>
+        <MemoryRouter initialEntries={['/']}>
+          <ThemeProvider>
+            <AuthProvider>
+              <Routes>
+                <Route element={<Layout />}>
+                  <Route path="/" element={<div>Contenido Inicio</div>} />
+                </Route>
+              </Routes>
+            </AuthProvider>
+          </ThemeProvider>
+        </MemoryRouter>
+      </QueryClientProvider>,
     );
 
     expect(screen.getByLabelText('Navegación móvil')).toBeInTheDocument();

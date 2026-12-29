@@ -1,3 +1,4 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import DebtsPage from './DebtsPage';
@@ -48,7 +49,12 @@ describe('DebtsPage', () => {
       return { ok: true, status: 200, json: async () => [] } as Response;
     });
 
-    render(<DebtsPage />);
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={qc}>
+        <DebtsPage />
+      </QueryClientProvider>,
+    );
 
     await waitFor(() => {
       expect(screen.getByText('Agenda de Pagos (1)')).toBeInTheDocument();

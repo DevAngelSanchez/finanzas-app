@@ -1,14 +1,17 @@
-import { useEffect, useState, type FormEvent } from 'react';
+import { useState, type FormEvent } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import { Plus, RefreshCw } from 'lucide-react';
 import MobileSheet from '../components/MobileSheet';
 import { useToast } from '../context/ToastContext';
 import { apiRequest } from '../lib/api';
 import { parseDecimal, sanitizeDecimalInput } from '../lib/number';
-import type { Currency, ExchangeRate, RateSource } from '../types';
+import { invalidateAfterRateChange, useRatesHistoryQuery } from '../lib/queries';
+import type { Currency, RateSource } from '../types';
 
 export default function RatesPage() {
   const toast = useToast();
-  const [rates, setRates] = useState<ExchangeRate[]>([]);
+  const queryClient = useQueryClient();
+  const { data: rates = [] } = useRatesHistoryQuery();
   const [syncing, setSyncing] = useState(false);
   const [mobileManualOpen, setMobileManualOpen] = useState(false);
   const [rateDate, setRateDate] = useState(() => new Date().toISOString().slice(0, 10));
@@ -17,15 +20,6 @@ export default function RatesPage() {
   const [rate, setRate] = useState('');
   const [message, setMessage] = useState<string | null>(null);
 
-  const loadRates = async () => {
-    const data = await apiRequest<ExchangeRate[]>('/exchange-rates?limit=50');
-    setRates(data);
-  };
-
-  useEffect(() => {
-    void loadRates();
-  }, []);
-
   const handleSync = async () => {
     setSyncing(true);
     setMessage(null);
@@ -33,7 +27,7 @@ export default function RatesPage() {
       const res = await apiRequest<{ synced: unknown[]; errors: string[] }>('/exchange-rates/sync', {
         method: 'POST',
       });
-      await loadRates();
+      await invalidateAfterRateChange(queryClient);
       setMessage(
         res.errors.length
           ? `Sincronizadas ${res.synced.length} tasas. Avisos: ${res.errors.join(' | ')}`
@@ -68,7 +62,7 @@ export default function RatesPage() {
     });
     setRate('');
     setMobileManualOpen(false);
-    await loadRates();
+    await invalidateAfterRateChange(queryClient);
     setMessage('Tasa guardada correctamente.');
     toast.success('Tasa guardada correctamente.');
   };
