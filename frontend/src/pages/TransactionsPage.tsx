@@ -591,6 +591,11 @@ export default function TransactionsPage() {
                   {selectedTx.contact.name}
                 </span>
               )}
+              {selectedTx.reference && (
+                <span className="neu-inset-sm tabular-nums rounded-full px-2.5 py-1 font-medium text-slate-600 dark:text-slate-300">
+                  Ref. {selectedTx.reference}
+                </span>
+              )}
             </div>
 
             <div className="neu-inset tabular-nums grid grid-cols-2 gap-3 rounded-2xl p-3.5 text-xs">
@@ -696,6 +701,11 @@ export default function TransactionsPage() {
               {selectedTx.category && (
                 <span className="neu-inset-sm rounded-full px-2.5 py-1 font-medium text-slate-600 dark:text-slate-300">
                   {selectedTx.category.name}
+                </span>
+              )}
+              {selectedTx.reference && (
+                <span className="neu-inset-sm tabular-nums rounded-full px-2.5 py-1 font-medium text-slate-600 dark:text-slate-300">
+                  Ref. {selectedTx.reference}
                 </span>
               )}
             </div>

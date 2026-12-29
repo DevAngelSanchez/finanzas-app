@@ -36,9 +36,24 @@ export interface ExtractedReceiptData {
   currency: Currency;
   transactionDate: string;
   description: string;
+  reference: string | null;
+  counterpartyDocumentId: string | null;
+  counterpartyPhone: string | null;
+  originBankCode: string | null;
+  originAccountLast4: string | null;
   suggestedCategoryName: string | null;
   confidence: number;
   items: ExtractedReceiptItem[];
+}
+
+const DEFAULT_FALLBACK_MODELS = [
+  'gemini-2.5-flash-lite',
+  'gemini-2.5-flash',
+  'gemini-2.0-flash',
+];
+
+function onlyDigits(val?: string | null): string {
+  return (val ?? '').replace(/\D/g, '');
 }
 
 @Injectable()
@@ -63,16 +78,27 @@ export class ReceiptsService {
 
     const apiKey = this.configService.get<string>('GEMINI_API_KEY')?.trim();
     if (!apiKey) {
+      this.logger.error('GEMINI_API_KEY no está configurada en el servidor.');
       throw new ServiceUnavailableException(
-        'GEMINI_API_KEY no está configurada en backend/.env.',
+        'El escáner inteligente no está disponible en este momento. Puedes registrar el movimiento manualmente.',
       );
     }
 
     const fileUrl = await this.saveFileLocally(file);
 
-    const [categories, contacts] = await Promise.all([
-      this.prisma.category.findMany({ where: { userId }, select: { id: true, name: true, type: true } }),
-      this.prisma.contact.findMany({ where: { userId }, select: { id: true, name: true, type: true } }),
+    const [categories, contacts, accounts] = await Promise.all([
+      this.prisma.category.findMany({
+        where: { userId },
+        select: { id: true, name: true, type: true },
+      }),
+      this.prisma.contact.findMany({
+        where: { userId },
+        select: { id: true, name: true, type: true, documentId: true, phone: true },
+      }),
+      this.prisma.account.findMany({
+        where: { userId, isActive: true },
+        select: { id: true, name: true, currency: true, bankCode: true, accountLast4: true },
+      }),
     ]);
 
     let extracted: ExtractedReceiptData;
@@ -104,11 +130,38 @@ export class ReceiptsService {
       },
     });
 
-    const matchedContact = extracted.merchantName
-      ? contacts.find(
-          (c) => c.name.trim().toLowerCase() === extracted.merchantName!.trim().toLowerCase(),
-        )
-      : undefined;
+    // Smart contact matching: 1) Cédula/RIF, 2) Teléfono, 3) Nombre
+    const extractedDocDigits = onlyDigits(extracted.counterpartyDocumentId);
+    const extractedPhoneDigits = onlyDigits(extracted.counterpartyPhone).slice(-10);
+
+    const matchedContact =
+      (extractedDocDigits.length >= 5
+        ? contacts.find((c) => onlyDigits(c.documentId) === extractedDocDigits)
+        : undefined) ??
+      (extractedPhoneDigits.length >= 7
+        ? contacts.find((c) => onlyDigits(c.phone).slice(-10) === extractedPhoneDigits)
+        : undefined) ??
+      (extracted.merchantName
+        ? contacts.find(
+            (c) => c.name.trim().toLowerCase() === extracted.merchantName!.trim().toLowerCase(),
+          )
+        : undefined);
+
+    // Smart account matching: 1) bankCode + last4, 2) last4, 3) bankCode
+    const matchedAccount =
+      (extracted.originBankCode && extracted.originAccountLast4
+        ? accounts.find(
+            (a) =>
+              a.bankCode === extracted.originBankCode &&
+              a.accountLast4 === extracted.originAccountLast4,
+          )
+        : undefined) ??
+      (extracted.originAccountLast4
+        ? accounts.find((a) => a.accountLast4 === extracted.originAccountLast4)
+        : undefined) ??
+      (extracted.originBankCode
+        ? accounts.find((a) => a.bankCode === extracted.originBankCode)
+        : undefined);
 
     const matchedCategory = extracted.suggestedCategoryName
       ? categories.find(
@@ -146,6 +199,7 @@ export class ReceiptsService {
         aiConfidence: Number(receipt.aiConfidence ?? 0),
       },
       extracted,
+      matchedAccountId: matchedAccount?.id ?? null,
       matchedContactId: matchedContact?.id ?? null,
       matchedCategoryId: matchedCategory?.id ?? null,
       conversionPreview,
@@ -179,12 +233,25 @@ export class ReceiptsService {
 
       if (existing) {
         contactId = existing.id;
+        // Enrich missing phone/documentId if extracted from Pago Móvil
+        const patch: Record<string, string> = {};
+        if (!existing.phone && dto.newContactPhone?.trim()) {
+          patch.phone = dto.newContactPhone.trim();
+        }
+        if (!existing.documentId && dto.newContactDocumentId?.trim()) {
+          patch.documentId = dto.newContactDocumentId.trim();
+        }
+        if (Object.keys(patch).length > 0) {
+          await this.prisma.contact.update({ where: { id: existing.id }, data: patch });
+        }
       } else {
         const createdContact = await this.prisma.contact.create({
           data: {
             userId,
             name: normalized,
-            type: dto.newContactType ?? ContactType.COMPANY,
+            type: dto.newContactType ?? ContactType.PERSON,
+            phone: dto.newContactPhone?.trim() || null,
+            documentId: dto.newContactDocumentId?.trim() || null,
           },
         });
         contactId = createdContact.id;
@@ -197,6 +264,7 @@ export class ReceiptsService {
       originalCurrency: dto.originalCurrency,
       transactionDate: dto.transactionDate,
       description: dto.description,
+      reference: dto.reference,
       manualRate: dto.manualRate,
       rateSource: dto.rateSource,
       accountId: dto.accountId,
@@ -255,91 +323,154 @@ export class ReceiptsService {
     return fileName;
   }
 
+  private getModelChain(): string[] {
+    const primary = this.configService.get<string>('GEMINI_MODEL', 'gemini-3.5-flash-lite')?.trim();
+    const extraRaw = this.configService.get<string>('GEMINI_FALLBACK_MODELS', '');
+    const extra = extraRaw
+      .split(',')
+      .map((s) => s.trim())
+      .filter(Boolean);
+
+    const candidates = [primary, ...extra, ...DEFAULT_FALLBACK_MODELS].filter(Boolean) as string[];
+    return Array.from(new Set(candidates));
+  }
+
   private async analyzeWithGemini(
     apiKey: string,
     file: UploadedReceiptFile,
     userCategoryNames: string[],
   ): Promise<ExtractedReceiptData> {
-    const model = this.configService.get<string>('GEMINI_MODEL', 'gemini-3.5-flash-lite');
-    const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`;
-
+    const models = this.getModelChain();
     const todayStr = new Date().toISOString().slice(0, 10);
     const categoriesList = userCategoryNames.length
       ? userCategoryNames.join(', ')
       : 'Alimentación, Transporte, Servicios, Salud, Hogar, Otros Gastos, Salario, Otros Ingresos';
 
     const prompt = [
-      'Analiza esta imagen de factura, ticket de compra, recibo o comprobante de pago (puede ser de Venezuela en Bs./VES, USD, USDT o EUR, incluyendo Pago Móvil, Zelle o Binance).',
-      'Extrae los datos financieros y responde ÚNICAMENTE con un JSON válido que siga exactamente esta estructura:',
+      'Analiza esta imagen de factura, ticket de compra, recibo o comprobante bancario (especialmente de Venezuela: Pago Móvil BDV, Banesco, Mercantil, Bancamiga, Provincial, BNC, transferencias en Bs./VES, Zelle o Binance en USD/USDT/EUR).',
+      'Extrae todos los datos financieros posibles y responde ÚNICAMENTE con un JSON válido con esta estructura exacta:',
       '{',
-      '  "type": "EXPENSE" o "INCOME" (determina si el usuario pagó/compró = EXPENSE, o si recibió dinero = INCOME),',
-      '  "merchantName": "nombre de la empresa, comercio o persona (o null si no se ve)",',
-      '  "merchantType": "COMPANY" o "PERSON",',
-      '  "amount": numero positivo del total pagado/recibido,',
+      '  "type": "EXPENSE" o "INCOME" (si es un comprobante de Pago Móvil o transferencia enviada por el usuario —donde hay Origen y Destino— o una compra/factura, usa "EXPENSE"; si claramente indica dinero recibido/abonado a favor del usuario, usa "INCOME"),',
+      '  "merchantName": "nombre del comercio, empresa o persona destinataria/remitente (o null si no aparece el nombre)",',
+      '  "merchantType": "PERSON" si es un Pago Móvil a persona natural con cédula V-/E- o teléfono personal, o "COMPANY" si es comercio/empresa,',
+      '  "amount": numero positivo del total pagado/recibido (en formato estándar con punto decimal, ej. 5010.00 para "5.010,00 Bs"),',
       '  "currency": "USD" | "VES" | "USDT" | "EUR" (si dice Bs, BsS, Bs.D o VES usa "VES"; si dice $ o USD usa "USD"),',
-      `  "transactionDate": "YYYY-MM-DD" (si no es legible usa "${todayStr}"),`,
-      '  "description": "breve resumen claro del movimiento en español",',
+      `  "transactionDate": "YYYY-MM-DD" (convierte fechas DD/MM/YYYY a YYYY-MM-DD; si no es legible usa "${todayStr}"),`,
+      '  "description": "usa el Concepto del pago si existe (ej. pago agua), o un resumen breve y claro en español",',
+      '  "reference": "número de operación o referencia bancaria (ej. 008544756598) o null si no aplica",',
+      '  "counterpartyDocumentId": "cédula o RIF de identificación del destinatario/comercio (ej. 5184158 o V-5184158 o J-12345678-9) o null",',
+      '  "counterpartyPhone": "teléfono destino/origen de Pago Móvil (ej. 04123515211) o null",',
+      '  "originBankCode": "código bancario de 4 dígitos de la cuenta origen (ej. 0102 de 0102****9385 o PagomóvilBDV=0102, Banesco=0134, Mercantil=0105, Provincial=0108, BNC=0191, Bancamiga=0172) o null",',
+      '  "originAccountLast4": "últimos 4 dígitos de la cuenta origen (ej. 9385 de 0102****9385) o null",',
       `  "suggestedCategoryName": "elige la categoría más adecuada de esta lista: [${categoriesList}] (o null)",`,
       '  "confidence": numero entre 0 y 1 indicando tu nivel de certeza,',
       '  "items": [ { "name": "producto", "quantity": 1, "unitPrice": 1.0, "totalPrice": 1.0 } ] (arreglo vacío si no hay lista de productos)',
       '}',
     ].join('\n');
 
-    const response = await fetch(url, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      signal: AbortSignal.timeout(30000),
-      body: JSON.stringify({
-        contents: [
-          {
-            parts: [
-              { text: prompt },
-              {
-                inlineData: {
-                  mimeType: file.mimetype,
-                  data: file.buffer.toString('base64'),
-                },
+    const requestBody = JSON.stringify({
+      contents: [
+        {
+          parts: [
+            { text: prompt },
+            {
+              inlineData: {
+                mimeType: file.mimetype,
+                data: file.buffer.toString('base64'),
               },
-            ],
-          },
-        ],
-        generationConfig: {
-          temperature: 0.1,
-          responseMimeType: 'application/json',
+            },
+          ],
         },
-      }),
+      ],
+      generationConfig: {
+        temperature: 0.1,
+        responseMimeType: 'application/json',
+      },
     });
 
-    if (!response.ok) {
-      const errorText = await response.text().catch(() => '');
-      this.logger.error(`Gemini API error HTTP ${response.status}: ${errorText}`);
-      throw new BadRequestException(
-        `No se pudo analizar la imagen con Gemini (HTTP ${response.status}). Verifica tu GEMINI_API_KEY.`,
+    let lastStatus = 0;
+
+    for (let i = 0; i < models.length; i++) {
+      const model = models[i];
+      const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`;
+
+      try {
+        const response = await fetch(url, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          signal: AbortSignal.timeout(25000),
+          body: requestBody,
+        });
+
+        if (!response.ok) {
+          lastStatus = response.status;
+          const errorText = await response.text().catch(() => '');
+          this.logger.warn(
+            `Gemini model "${model}" failed with HTTP ${response.status}: ${errorText.slice(0, 300)}`,
+          );
+
+          // Retry next fallback model on transient overload (503/429/500) or model not found (404)
+          if ([404, 429, 500, 502, 503, 504].includes(response.status) && i < models.length - 1) {
+            await new Promise((resolve) => setTimeout(resolve, 600));
+            continue;
+          }
+
+          break;
+        }
+
+        const payload = (await response.json()) as {
+          candidates?: Array<{
+            content?: {
+              parts?: Array<{ text?: string }>;
+            };
+          }>;
+        };
+
+        const rawText = payload.candidates?.[0]?.content?.parts?.[0]?.text;
+        if (!rawText) {
+          this.logger.warn(`Gemini model "${model}" returned empty candidates.`);
+          if (i < models.length - 1) continue;
+          throw new BadRequestException(
+            'No pudimos leer datos claros en esta imagen. Intenta con una foto más nítida o registra el movimiento manualmente.',
+          );
+        }
+
+        let parsed: Record<string, unknown>;
+        try {
+          const cleaned = rawText.replace(/^```json\s*/i, '').replace(/```$/i, '').trim();
+          parsed = JSON.parse(cleaned);
+        } catch {
+          this.logger.warn(`Gemini model "${model}" returned non-JSON text.`);
+          if (i < models.length - 1) continue;
+          throw new BadRequestException(
+            'No pudimos interpretar los datos del recibo. Intenta con otra imagen o regístralo manualmente.',
+          );
+        }
+
+        return this.normalizeExtractedData(parsed, todayStr);
+      } catch (err) {
+        if (err instanceof BadRequestException) {
+          throw err;
+        }
+        this.logger.warn(
+          `Gemini model "${model}" request failed: ${err instanceof Error ? err.message : String(err)}`,
+        );
+        if (i < models.length - 1) {
+          await new Promise((resolve) => setTimeout(resolve, 600));
+          continue;
+        }
+      }
+    }
+
+    if ([429, 500, 502, 503, 504].includes(lastStatus)) {
+      throw new ServiceUnavailableException(
+        'El servicio de lectura inteligente está temporalmente ocupado. Intenta nuevamente en unos segundos o registra el movimiento manualmente.',
       );
     }
 
-    const payload = (await response.json()) as {
-      candidates?: Array<{
-        content?: {
-          parts?: Array<{ text?: string }>;
-        };
-      }>;
-    };
-
-    const rawText = payload.candidates?.[0]?.content?.parts?.[0]?.text;
-    if (!rawText) {
-      throw new BadRequestException('Gemini no devolvió datos legibles para esta imagen.');
-    }
-
-    let parsed: Record<string, unknown>;
-    try {
-      const cleaned = rawText.replace(/^```json\s*/i, '').replace(/```$/i, '').trim();
-      parsed = JSON.parse(cleaned);
-    } catch {
-      throw new BadRequestException('No se pudo interpretar la respuesta estructurada de Gemini.');
-    }
-
-    return this.normalizeExtractedData(parsed, todayStr);
+    throw new BadRequestException(
+      'No se pudo analizar la imagen en este momento. Intenta nuevamente o registra el movimiento manualmente.',
+    );
   }
 
   private normalizeExtractedData(
@@ -379,29 +510,33 @@ export class ReceiptsService {
         const quantity = Number(obj.quantity) > 0 ? Number(obj.quantity) : 1;
         const unitPrice = Number(obj.unitPrice) > 0 ? Number(obj.unitPrice) : 0;
         const totalPrice =
-          Number(obj.totalPrice) > 0 ? Number(obj.totalPrice) : Math.round(quantity * unitPrice * 100) / 100;
+          Number(obj.totalPrice) > 0
+            ? Number(obj.totalPrice)
+            : Math.round(quantity * unitPrice * 100) / 100;
         return { name, quantity, unitPrice, totalPrice };
       })
       .filter((item) => item.name.length > 0 && item.totalPrice > 0);
 
+    const cleanString = (v: unknown): string | null =>
+      typeof v === 'string' && v.trim() ? v.trim() : null;
+
+    const originBankCodeRaw = onlyDigits(cleanString(raw.originBankCode)).slice(0, 4);
+    const originLast4Raw = onlyDigits(cleanString(raw.originAccountLast4)).slice(-4);
+
     return {
       type,
-      merchantName:
-        typeof raw.merchantName === 'string' && raw.merchantName.trim()
-          ? raw.merchantName.trim()
-          : null,
+      merchantName: cleanString(raw.merchantName),
       merchantType,
       amount: safeAmount,
       currency,
       transactionDate: dateStr,
-      description:
-        typeof raw.description === 'string' && raw.description.trim()
-          ? raw.description.trim()
-          : 'Movimiento escaneado con IA',
-      suggestedCategoryName:
-        typeof raw.suggestedCategoryName === 'string' && raw.suggestedCategoryName.trim()
-          ? raw.suggestedCategoryName.trim()
-          : null,
+      description: cleanString(raw.description) ?? 'Movimiento escaneado con IA',
+      reference: cleanString(raw.reference),
+      counterpartyDocumentId: cleanString(raw.counterpartyDocumentId),
+      counterpartyPhone: cleanString(raw.counterpartyPhone),
+      originBankCode: originBankCodeRaw.length === 4 ? originBankCodeRaw : null,
+      originAccountLast4: originLast4Raw.length === 4 ? originLast4Raw : null,
+      suggestedCategoryName: cleanString(raw.suggestedCategoryName),
       confidence,
       items,
     };

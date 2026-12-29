@@ -24,6 +24,21 @@ export class UpdateAccountDto {
   @IsNumber()
   initialBalance?: number;
 
+  @ApiPropertyOptional({ example: '0102' })
+  @IsOptional()
+  @IsString()
+  bankCode?: string;
+
+  @ApiPropertyOptional({ example: 'Banco de Venezuela' })
+  @IsOptional()
+  @IsString()
+  bankName?: string;
+
+  @ApiPropertyOptional({ example: '9385' })
+  @IsOptional()
+  @IsString()
+  accountLast4?: string;
+
   @ApiPropertyOptional()
   @IsOptional()
   @IsBoolean()

@@ -20,6 +20,9 @@ export class AccountsService {
   }
 
   async create(userId: string, dto: CreateAccountDto) {
+    const cleanLast4 = dto.accountLast4?.replace(/\D/g, '').slice(-4) || null;
+    const cleanBankCode = dto.bankCode?.replace(/\D/g, '').slice(0, 4) || null;
+
     const account = await this.prisma.account.create({
       data: {
         userId,
@@ -27,6 +30,9 @@ export class AccountsService {
         type: dto.type,
         currency: dto.currency,
         initialBalance: dto.initialBalance ?? 0,
+        bankCode: cleanBankCode,
+        bankName: dto.bankName?.trim() || null,
+        accountLast4: cleanLast4,
       },
     });
 
@@ -51,6 +57,13 @@ export class AccountsService {
         ...(dto.type !== undefined ? { type: dto.type } : {}),
         ...(dto.currency !== undefined ? { currency: dto.currency } : {}),
         ...(dto.initialBalance !== undefined ? { initialBalance: dto.initialBalance } : {}),
+        ...(dto.bankCode !== undefined
+          ? { bankCode: dto.bankCode?.replace(/\D/g, '').slice(0, 4) || null }
+          : {}),
+        ...(dto.bankName !== undefined ? { bankName: dto.bankName?.trim() || null } : {}),
+        ...(dto.accountLast4 !== undefined
+          ? { accountLast4: dto.accountLast4?.replace(/\D/g, '').slice(-4) || null }
+          : {}),
         ...(dto.isActive !== undefined ? { isActive: dto.isActive } : {}),
       },
     });

@@ -14,6 +14,11 @@ export class UpdateContactDto {
   @IsEnum(ContactType)
   type?: ContactType;
 
+  @ApiPropertyOptional({ example: 'V-5184158' })
+  @IsOptional()
+  @IsString()
+  documentId?: string;
+
   @ApiPropertyOptional()
   @IsOptional()
   @IsString()

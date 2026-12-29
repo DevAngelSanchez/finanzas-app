@@ -19,6 +19,7 @@ export class ContactsService {
           ? {
               OR: [
                 { name: { contains: search, mode: 'insensitive' } },
+                { documentId: { contains: search, mode: 'insensitive' } },
                 { phone: { contains: search, mode: 'insensitive' } },
                 { email: { contains: search, mode: 'insensitive' } },
               ],
@@ -95,6 +96,7 @@ export class ContactsService {
         userId,
         name: dto.name.trim(),
         type: dto.type ?? ContactType.PERSON,
+        documentId: dto.documentId?.trim() || null,
         phone: dto.phone?.trim() || null,
         email: dto.email?.trim().toLowerCase() || null,
         notes: dto.notes?.trim() || null,
@@ -113,6 +115,7 @@ export class ContactsService {
       data: {
         ...(dto.name !== undefined ? { name: dto.name.trim() } : {}),
         ...(dto.type !== undefined ? { type: dto.type } : {}),
+        ...(dto.documentId !== undefined ? { documentId: dto.documentId?.trim() || null } : {}),
         ...(dto.phone !== undefined ? { phone: dto.phone?.trim() || null } : {}),
         ...(dto.email !== undefined ? { email: dto.email?.trim().toLowerCase() || null } : {}),
         ...(dto.notes !== undefined ? { notes: dto.notes?.trim() || null } : {}),

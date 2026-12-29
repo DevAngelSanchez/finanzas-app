@@ -46,6 +46,7 @@ export class TransactionsService {
         amountVes: conversion.amountVes,
         transactionDate: txDate,
         description: dto.description?.trim() || null,
+        reference: dto.reference?.trim() || null,
         accountId: dto.accountId || null,
         contactId: dto.contactId || null,
         categoryId: dto.categoryId || null,
@@ -99,6 +100,7 @@ export class TransactionsService {
         ? {
             OR: [
               { description: { contains: search, mode: 'insensitive' } },
+              { reference: { contains: search, mode: 'insensitive' } },
               { contact: { name: { contains: search, mode: 'insensitive' } } },
               { category: { name: { contains: search, mode: 'insensitive' } } },
               { items: { some: { name: { contains: search, mode: 'insensitive' } } } },

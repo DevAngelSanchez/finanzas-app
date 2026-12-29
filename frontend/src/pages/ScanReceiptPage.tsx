@@ -1,18 +1,33 @@
 import { useState, type ChangeEvent, type FormEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
-import { Camera, Check, Image, Loader2, Trash2, Upload } from 'lucide-react';
+import {
+  Camera,
+  Check,
+  ChevronDown,
+  ChevronUp,
+  Hash,
+  Image,
+  Loader2,
+  Phone,
+  Trash2,
+  Upload,
+  UserCheck,
+  Wallet,
+} from 'lucide-react';
 import { useToast } from '../context/ToastContext';
 import { apiRequest, apiUpload } from '../lib/api';
 import { estimateConversion, formatMoney } from '../lib/currency';
 import { parseDecimal, sanitizeDecimalInput } from '../lib/number';
 import {
+  invalidateAfterContactChange,
   invalidateAfterTransactionChange,
   useAccountsQuery,
   useCategoriesQuery,
   useContactsQuery,
   useLatestRatesQuery,
 } from '../lib/queries';
+import { findBankByCode } from '../lib/venezuelanBanks';
 import type {
   ContactType,
   Currency,
@@ -21,7 +36,7 @@ import type {
   TransactionType,
 } from '../types';
 
-const CURRENCIES: Currency[] = ['USD', 'VES', 'USDT', 'EUR'];
+const CURRENCIES: Currency[] = ['VES', 'USD', 'USDT', 'EUR'];
 
 export default function ScanReceiptPage() {
   const navigate = useNavigate();
@@ -36,20 +51,24 @@ export default function ScanReceiptPage() {
   const [scanning, setScanning] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [showMoreDetails, setShowMoreDetails] = useState(false);
 
   const [scanResult, setScanResult] = useState<ScanReceiptResponse | null>(null);
 
   const [type, setType] = useState<TransactionType>('EXPENSE');
   const [amount, setAmount] = useState('');
-  const [currency, setCurrency] = useState<Currency>('USD');
+  const [currency, setCurrency] = useState<Currency>('VES');
   const [transactionDate, setTransactionDate] = useState(() => new Date().toISOString().slice(0, 10));
   const [description, setDescription] = useState('');
+  const [reference, setReference] = useState('');
   const [accountId, setAccountId] = useState('');
   const [categoryId, setCategoryId] = useState('');
   const [contactId, setContactId] = useState('');
   const [newContactName, setNewContactName] = useState('');
-  const [newContactType, setNewContactType] = useState<ContactType>('COMPANY');
-  const [createContactIfMissing, setCreateContactIfMissing] = useState(true);
+  const [newContactType, setNewContactType] = useState<ContactType>('PERSON');
+  const [newContactPhone, setNewContactPhone] = useState('');
+  const [newContactDocumentId, setNewContactDocumentId] = useState('');
+  const [createContactIfMissing, setCreateContactIfMissing] = useState(false);
   const [manualRate, setManualRate] = useState('');
   const [items, setItems] = useState<ExtractedReceiptItem[]>([]);
 
@@ -73,14 +92,33 @@ export default function ScanReceiptPage() {
       setCurrency(res.extracted.currency);
       setTransactionDate(res.extracted.transactionDate);
       setDescription(res.extracted.description);
+      setReference(res.extracted.reference ?? '');
       setCategoryId(res.matchedCategoryId ?? '');
       setContactId(res.matchedContactId ?? '');
+
+      // Auto-select matched account, or fallback to first account with same currency
+      const fallbackAccount = accounts.find((a) => a.currency === res.extracted.currency);
+      setAccountId(res.matchedAccountId ?? fallbackAccount?.id ?? '');
+
       setNewContactName(res.extracted.merchantName ?? '');
       setNewContactType(res.extracted.merchantType);
-      setCreateContactIfMissing(!res.matchedContactId && Boolean(res.extracted.merchantName));
+      setNewContactPhone(res.extracted.counterpartyPhone ?? '');
+      setNewContactDocumentId(res.extracted.counterpartyDocumentId ?? '');
+      setCreateContactIfMissing(
+        !res.matchedContactId &&
+          Boolean(
+            res.extracted.merchantName ||
+              res.extracted.counterpartyPhone ||
+              res.extracted.counterpartyDocumentId,
+          ),
+      );
       setItems(res.extracted.items ?? []);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'No se pudo analizar la imagen.');
+      setError(
+        err instanceof Error
+          ? err.message
+          : 'No pudimos analizar esta imagen en este momento. Intenta de nuevo o registra el movimiento manualmente.',
+      );
     } finally {
       setScanning(false);
     }
@@ -97,6 +135,7 @@ export default function ScanReceiptPage() {
     }
 
     const parsedManualRate = manualRate ? parseDecimal(manualRate) : undefined;
+    const willCreateContact = !contactId && createContactIfMissing && Boolean(newContactName.trim());
 
     setError(null);
     setSaving(true);
@@ -109,19 +148,27 @@ export default function ScanReceiptPage() {
           originalCurrency: currency,
           transactionDate: `${transactionDate}T12:00:00.000Z`,
           description: description || undefined,
+          reference: reference.trim() || undefined,
           accountId: accountId || undefined,
           categoryId: categoryId || undefined,
           contactId: contactId || undefined,
-          newContactName: !contactId ? newContactName || undefined : undefined,
+          newContactName: willCreateContact ? newContactName.trim() : undefined,
           newContactType,
-          createContactIfMissing: !contactId && createContactIfMissing,
+          newContactPhone: willCreateContact ? newContactPhone.trim() || undefined : undefined,
+          newContactDocumentId: willCreateContact
+            ? newContactDocumentId.trim() || undefined
+            : undefined,
+          createContactIfMissing: willCreateContact,
           manualRate:
             parsedManualRate && Number.isFinite(parsedManualRate) ? parsedManualRate : undefined,
           items,
         }),
       });
       await invalidateAfterTransactionChange(queryClient);
-      toast.success('Movimiento guardado desde el recibo.');
+      if (willCreateContact) {
+        await invalidateAfterContactChange(queryClient);
+      }
+      toast.success('Movimiento guardado desde el comprobante.');
       navigate('/transactions');
     } catch (err) {
       setError(err instanceof Error ? err.message : 'No se pudo guardar el movimiento.');
@@ -145,14 +192,16 @@ export default function ScanReceiptPage() {
     type === 'INCOME' ? c.type === 'INCOME' : c.type === 'EXPENSE',
   );
 
+  const detectedBank = findBankByCode(scanResult?.extracted.originBankCode);
+
   return (
     <div className="space-y-6">
       <div className="hidden md:block">
         <h1 className="text-xl font-bold text-slate-800 dark:text-white">
-          Escáner Inteligente de Recibos (IA)
+          Escáner Inteligente de Comprobantes
         </h1>
         <p className="text-sm text-slate-500 dark:text-slate-400">
-          Sube una foto de factura, ticket o comprobante de Pago Móvil. Gemini extraerá los datos automáticamente.
+          Sube una captura de Pago Móvil, transferencia o factura. Detectamos monto, referencia, cuenta y contacto automáticamente.
         </p>
       </div>
 
@@ -193,18 +242,19 @@ export default function ScanReceiptPage() {
           <Loader2 className="h-5 w-5 shrink-0 animate-spin text-slate-600 dark:text-slate-300" />
           <div>
             <p className="text-sm font-semibold text-slate-800 dark:text-white">
-              Analizando con Gemini...
+              Leyendo comprobante...
             </p>
-            <p className="text-xs text-slate-500">Extrayendo monto, comercio y productos</p>
+            <p className="text-xs text-slate-500">Extrayendo monto, referencia, cuenta y contacto</p>
           </div>
         </div>
       )}
 
       <div className="grid gap-6 lg:grid-cols-2">
+        {/* Left: Upload + Receipt Preview */}
         <section
           className={`neu-card space-y-4 rounded-3xl p-5 ${!previewUrl ? 'hidden md:block' : ''}`}
         >
-          <label className="neu-inset hidden cursor-pointer flex-col items-center justify-center rounded-2xl px-6 py-10 text-center transition md:flex">
+          <label className="neu-inset hidden cursor-pointer flex-col items-center justify-center rounded-2xl px-6 py-8 text-center transition md:flex">
             <input
               type="file"
               accept="image/*"
@@ -216,10 +266,10 @@ export default function ScanReceiptPage() {
               <>
                 <Loader2 className="h-8 w-8 animate-spin text-slate-600 dark:text-slate-300" />
                 <p className="mt-3 text-sm font-semibold text-slate-800 dark:text-white">
-                  Analizando imagen con Gemini...
+                  Leyendo comprobante con IA...
                 </p>
                 <p className="mt-1 text-xs text-slate-500">
-                  Detectando tipo de movimiento, comercio, monto y productos.
+                  Detectando monto, referencia, cuenta origen, contacto y concepto.
                 </p>
               </>
             ) : (
@@ -228,7 +278,7 @@ export default function ScanReceiptPage() {
                   <Upload className="h-5 w-5" />
                 </div>
                 <p className="mt-3 text-sm font-semibold text-slate-800 dark:text-white">
-                  Haz clic para subir o tomar foto del recibo
+                  Haz clic para subir un Pago Móvil o factura
                 </p>
                 <p className="mt-1 text-xs text-slate-500">JPG, PNG o WEBP (máx. 10 MB)</p>
               </>
@@ -240,12 +290,13 @@ export default function ScanReceiptPage() {
               <img
                 src={previewUrl}
                 alt="Vista previa del recibo"
-                className="max-h-56 w-full rounded-xl object-contain md:max-h-[480px]"
+                className="max-h-56 w-full rounded-xl object-contain md:max-h-[460px]"
               />
             </div>
           )}
         </section>
 
+        {/* Right: Streamlined Review & Confirm Form */}
         <section className="neu-card rounded-3xl p-5">
           {!scanResult ? (
             <div className="flex min-h-[200px] flex-col items-center justify-center text-center text-slate-400 md:min-h-[300px]">
@@ -253,12 +304,13 @@ export default function ScanReceiptPage() {
                 <Camera className="h-6 w-6 text-slate-500" />
               </div>
               <p className="mt-4 max-w-xs text-sm text-slate-500 dark:text-slate-400">
-                Toma una foto o elige un recibo para extraer monto, comercio y productos automáticamente.
+                Sube una captura de Pago Móvil o factura para revisar y guardar tu movimiento en segundos.
               </p>
             </div>
           ) : (
             <form onSubmit={handleConfirm} className="space-y-4">
-              <div className="flex flex-wrap items-center justify-between gap-2 pb-1">
+              {/* Top Bar: Type Toggle + Confidence */}
+              <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="neu-inset grid grid-cols-2 rounded-2xl p-1 text-xs">
                   <button
                     type="button"
@@ -289,84 +341,99 @@ export default function ScanReceiptPage() {
                 </span>
               </div>
 
-              {conversion && (
-                <div className="neu-inset-sm tabular-nums rounded-2xl px-4 py-2.5 text-xs text-slate-600 dark:text-slate-300">
-                  Anclado:{' '}
-                  <strong className="text-slate-900 dark:text-white">
-                    {formatMoney(conversion.usd, 'USD')}
-                  </strong>{' '}
-                  · {formatMoney(conversion.ves, 'VES')} (Tasa {conversion.rateUsed.toFixed(2)})
+              {/* Auto-detected Pago Móvil Metadata Chips */}
+              {(scanResult.extracted.reference ||
+                scanResult.extracted.counterpartyDocumentId ||
+                scanResult.extracted.counterpartyPhone ||
+                detectedBank ||
+                scanResult.extracted.originAccountLast4) && (
+                <div className="flex flex-wrap gap-1.5 text-[11px]">
+                  {scanResult.extracted.reference && (
+                    <span className="neu-inset-sm inline-flex items-center gap-1 rounded-full px-2.5 py-1 font-medium text-slate-600 dark:text-slate-300">
+                      <Hash className="h-3 w-3" />
+                      Ref. {scanResult.extracted.reference}
+                    </span>
+                  )}
+                  {(detectedBank || scanResult.extracted.originAccountLast4) && (
+                    <span className="neu-inset-sm inline-flex items-center gap-1 rounded-full px-2.5 py-1 font-medium text-slate-600 dark:text-slate-300">
+                      <Wallet className="h-3 w-3" />
+                      {detectedBank?.shortName || scanResult.extracted.originBankCode}
+                      {scanResult.extracted.originAccountLast4
+                        ? ` ****${scanResult.extracted.originAccountLast4}`
+                        : ''}
+                    </span>
+                  )}
+                  {scanResult.extracted.counterpartyDocumentId && (
+                    <span className="neu-inset-sm inline-flex items-center gap-1 rounded-full px-2.5 py-1 font-medium text-slate-600 dark:text-slate-300">
+                      <UserCheck className="h-3 w-3" />
+                      CI {scanResult.extracted.counterpartyDocumentId}
+                    </span>
+                  )}
+                  {scanResult.extracted.counterpartyPhone && (
+                    <span className="neu-inset-sm inline-flex items-center gap-1 rounded-full px-2.5 py-1 font-medium text-slate-600 dark:text-slate-300">
+                      <Phone className="h-3 w-3" />
+                      {scanResult.extracted.counterpartyPhone}
+                    </span>
+                  )}
                 </div>
               )}
 
-              <div className="grid grid-cols-4 gap-2">
-                {CURRENCIES.map((c) => (
-                  <button
-                    key={c}
-                    type="button"
-                    onClick={() => setCurrency(c)}
-                    className={`min-h-[42px] rounded-xl text-xs font-bold transition ${
-                      currency === c
-                        ? 'neu-inset text-slate-900 dark:text-white'
-                        : 'neu-btn text-slate-500 dark:text-slate-400'
-                    }`}
-                  >
-                    {c}
-                  </button>
-                ))}
-              </div>
-
-              <div className="grid gap-3 sm:grid-cols-2">
-                <div>
-                  <label className="mb-1 block text-xs text-slate-500">Monto</label>
+              {/* Hero Amount + Currency Pills */}
+              <div className="neu-inset space-y-3 rounded-2xl p-4">
+                <div className="flex items-baseline gap-2">
+                  <span className="text-base font-bold text-slate-400">
+                    {currency === 'VES' ? 'Bs.' : currency === 'EUR' ? '€' : '$'}
+                  </span>
                   <input
                     type="text"
                     inputMode="decimal"
                     required
                     value={amount}
                     onChange={(e) => setAmount(sanitizeDecimalInput(e.target.value))}
-                    className="neu-input h-11 w-full rounded-xl px-3.5 text-base font-semibold"
+                    placeholder="0,00"
+                    className="tabular-nums w-full bg-transparent text-3xl font-bold text-slate-900 outline-none dark:text-white"
                   />
                 </div>
-                <div>
-                  <label className="mb-1 block text-xs text-slate-500">Fecha</label>
-                  <input
-                    type="date"
-                    required
-                    value={transactionDate}
-                    onChange={(e) => setTransactionDate(e.target.value)}
-                    className="neu-input h-11 w-full rounded-xl px-3.5 text-base"
-                  />
+
+                <div className="grid grid-cols-4 gap-2">
+                  {CURRENCIES.map((c) => (
+                    <button
+                      key={c}
+                      type="button"
+                      onClick={() => setCurrency(c)}
+                      className={`min-h-[36px] rounded-xl text-xs font-bold transition ${
+                        currency === c
+                          ? 'neu-card-sm text-slate-900 dark:text-white'
+                          : 'text-slate-500 hover:text-slate-800 dark:text-slate-400'
+                      }`}
+                    >
+                      {c}
+                    </button>
+                  ))}
                 </div>
+
+                {conversion && (
+                  <p className="tabular-nums text-[11px] text-slate-500 dark:text-slate-400">
+                    Anclado:{' '}
+                    <strong className="text-slate-800 dark:text-slate-100">
+                      {formatMoney(conversion.usd, 'USD')}
+                    </strong>{' '}
+                    · {formatMoney(conversion.ves, 'VES')} (Tasa {conversion.rateUsed.toFixed(2)})
+                  </p>
+                )}
               </div>
 
-              <div>
-                <label className="mb-1 block text-xs text-slate-500">Descripción</label>
-                <input
-                  type="text"
-                  value={description}
-                  onChange={(e) => setDescription(e.target.value)}
-                  className="neu-input h-11 w-full rounded-xl px-3.5 text-base"
-                />
-              </div>
+              {/* Concept / Description */}
+              <input
+                type="text"
+                value={description}
+                onChange={(e) => setDescription(e.target.value)}
+                placeholder="Concepto o descripción..."
+                className="neu-input h-11 w-full rounded-xl px-3.5 text-base"
+              />
 
+              {/* Account + Contact Row */}
               <div className="grid gap-3 sm:grid-cols-2">
-                <div>
-                  <label className="mb-1 block text-xs text-slate-500">Categoría</label>
-                  <select
-                    value={categoryId}
-                    onChange={(e) => setCategoryId(e.target.value)}
-                    className="neu-input h-11 w-full rounded-xl px-3 text-sm"
-                  >
-                    <option value="">Sin categoría</option>
-                    {filteredCategories.map((c) => (
-                      <option key={c.id} value={c.id}>
-                        {c.name}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-
                 <div>
                   <label className="mb-1 block text-xs text-slate-500">Cuenta</label>
                   <select
@@ -374,74 +441,169 @@ export default function ScanReceiptPage() {
                     onChange={(e) => setAccountId(e.target.value)}
                     className="neu-input h-11 w-full rounded-xl px-3 text-sm"
                   >
-                    <option value="">Opcional</option>
+                    <option value="">Sin cuenta</option>
                     {accounts.map((a) => (
                       <option key={a.id} value={a.id}>
-                        {a.name} ({a.currency})
+                        {a.name}
+                        {a.accountLast4 ? ` (****${a.accountLast4})` : ''}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div>
+                  <label className="mb-1 block text-xs text-slate-500">Contacto</label>
+                  <select
+                    value={contactId}
+                    onChange={(e) => setContactId(e.target.value)}
+                    className="neu-input h-11 w-full rounded-xl px-3 text-sm"
+                  >
+                    <option value="">Nuevo o sin vincular</option>
+                    {contacts.map((c) => (
+                      <option key={c.id} value={c.id}>
+                        {c.name}
                       </option>
                     ))}
                   </select>
                 </div>
               </div>
 
-              <div className="neu-inset-sm space-y-2.5 rounded-2xl p-3.5">
-                <label className="block text-xs text-slate-500">Contacto / Comercio</label>
-                <select
-                  value={contactId}
-                  onChange={(e) => setContactId(e.target.value)}
-                  className="neu-input h-11 w-full rounded-xl px-3 text-sm"
-                >
-                  <option value="">Nuevo o sin vincular</option>
-                  {contacts.map((c) => (
-                    <option key={c.id} value={c.id}>
-                      {c.name}
-                    </option>
-                  ))}
-                </select>
-
-                {!contactId && (
-                  <div className="space-y-2 pt-1">
-                    <div className="grid gap-2 sm:grid-cols-3">
-                      <input
-                        type="text"
-                        value={newContactName}
-                        onChange={(e) => setNewContactName(e.target.value)}
-                        placeholder="Nombre detectado..."
-                        className="neu-input h-10 rounded-xl px-3 text-sm sm:col-span-2"
-                      />
-                      <select
-                        value={newContactType}
-                        onChange={(e) => setNewContactType(e.target.value as ContactType)}
-                        className="neu-input h-10 rounded-xl px-2.5 text-sm"
-                      >
-                        <option value="COMPANY">Empresa</option>
-                        <option value="PERSON">Persona</option>
-                      </select>
-                    </div>
-                    <label className="flex items-center gap-2 text-xs text-slate-600 dark:text-slate-400">
+              {/* Quick Create Contact (only when unmatched) */}
+              {!contactId &&
+                (newContactName || newContactPhone || newContactDocumentId || createContactIfMissing) && (
+                  <div className="neu-inset-sm space-y-2.5 rounded-2xl p-3.5">
+                    <label className="flex items-center gap-2 text-xs font-semibold text-slate-700 dark:text-slate-200">
                       <input
                         type="checkbox"
                         checked={createContactIfMissing}
                         onChange={(e) => setCreateContactIfMissing(e.target.checked)}
                       />
-                      Guardar automáticamente en mis Contactos
+                      Guardar nuevo contacto con los datos del comprobante
                     </label>
+
+                    {createContactIfMissing && (
+                      <div className="space-y-2">
+                        <div className="grid gap-2 sm:grid-cols-3">
+                          <input
+                            type="text"
+                            value={newContactName}
+                            onChange={(e) => setNewContactName(e.target.value)}
+                            placeholder="Nombre (ej. Pedro Sanchez)"
+                            className="neu-input h-10 rounded-xl px-3 text-sm sm:col-span-2"
+                          />
+                          <select
+                            value={newContactType}
+                            onChange={(e) => setNewContactType(e.target.value as ContactType)}
+                            className="neu-input h-10 rounded-xl px-2.5 text-sm"
+                          >
+                            <option value="PERSON">Persona</option>
+                            <option value="COMPANY">Empresa</option>
+                          </select>
+                        </div>
+                        <div className="grid grid-cols-2 gap-2">
+                          <input
+                            type="text"
+                            value={newContactDocumentId}
+                            onChange={(e) => setNewContactDocumentId(e.target.value)}
+                            placeholder="Cédula / RIF"
+                            className="neu-input h-9 rounded-xl px-3 text-xs"
+                          />
+                          <input
+                            type="text"
+                            value={newContactPhone}
+                            onChange={(e) => setNewContactPhone(e.target.value)}
+                            placeholder="Teléfono"
+                            className="neu-input h-9 rounded-xl px-3 text-xs"
+                          />
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                )}
+
+              {/* 1-Tap Category Chips */}
+              {filteredCategories.length > 0 && (
+                <div className="space-y-1.5">
+                  <label className="block text-xs text-slate-500">Categoría</label>
+                  <div className="flex flex-wrap gap-2">
+                    {filteredCategories.map((c) => {
+                      const active = categoryId === c.id;
+                      return (
+                        <button
+                          key={c.id}
+                          type="button"
+                          onClick={() => setCategoryId(active ? '' : c.id)}
+                          className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold transition ${
+                            active
+                              ? 'neu-inset text-slate-900 dark:text-white'
+                              : 'neu-btn text-slate-600 dark:text-slate-300'
+                          }`}
+                        >
+                          <span
+                            className="h-2 w-2 rounded-full"
+                            style={{ backgroundColor: c.color || '#475569' }}
+                          />
+                          {c.name}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+
+              {/* Collapsible Extra Details: Date, Reference, Manual Rate */}
+              <div>
+                <button
+                  type="button"
+                  onClick={() => setShowMoreDetails((v) => !v)}
+                  className="inline-flex items-center gap-1 text-xs font-semibold text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-white"
+                >
+                  {showMoreDetails ? (
+                    <ChevronUp className="h-3.5 w-3.5" />
+                  ) : (
+                    <ChevronDown className="h-3.5 w-3.5" />
+                  )}
+                  Fecha, referencia y tasa manual
+                </button>
+
+                {showMoreDetails && (
+                  <div className="mt-2.5 grid gap-3 sm:grid-cols-3">
+                    <div>
+                      <label className="mb-1 block text-[11px] text-slate-500">Fecha</label>
+                      <input
+                        type="date"
+                        required
+                        value={transactionDate}
+                        onChange={(e) => setTransactionDate(e.target.value)}
+                        className="neu-input h-10 w-full rounded-xl px-2.5 text-xs"
+                      />
+                    </div>
+                    <div>
+                      <label className="mb-1 block text-[11px] text-slate-500">Referencia</label>
+                      <input
+                        type="text"
+                        value={reference}
+                        onChange={(e) => setReference(e.target.value)}
+                        placeholder="Nro. operación"
+                        className="neu-input h-10 w-full rounded-xl px-3 text-xs"
+                      />
+                    </div>
+                    <div>
+                      <label className="mb-1 block text-[11px] text-slate-500">Tasa manual</label>
+                      <input
+                        type="text"
+                        inputMode="decimal"
+                        value={manualRate}
+                        onChange={(e) => setManualRate(sanitizeDecimalInput(e.target.value))}
+                        placeholder="Auto BCV"
+                        className="neu-input h-10 w-full rounded-xl px-3 text-xs"
+                      />
+                    </div>
                   </div>
                 )}
               </div>
 
-              <div>
-                <label className="mb-1 block text-xs text-slate-500">Tasa manual (opcional)</label>
-                <input
-                  type="text"
-                  inputMode="decimal"
-                  value={manualRate}
-                  onChange={(e) => setManualRate(sanitizeDecimalInput(e.target.value))}
-                  placeholder="Dejar vacío para usar tasa BCV"
-                  className="neu-input h-11 w-full rounded-xl px-3.5 text-sm"
-                />
-              </div>
-
+              {/* Extracted Products (for supermarket/store receipts) */}
               {items.length > 0 && (
                 <div className="space-y-2">
                   <p className="text-xs font-semibold text-slate-700 dark:text-slate-300">

@@ -105,6 +105,9 @@ model Account {
   type           AccountType
   currency       Currency    @default(USD)
   initialBalance Decimal     @default(0) @map("initial_balance") @db.Decimal(14, 2)
+  bankCode       String?     @map("bank_code")
+  bankName       String?     @map("bank_name")
+  accountLast4   String?     @map("account_last4")
   isActive       Boolean     @default(true) @map("is_active")
   createdAt      DateTime    @default(now()) @map("created_at")
   updatedAt      DateTime    @updatedAt @map("updated_at")
@@ -117,15 +120,16 @@ model Account {
 }
 
 model Contact {
-  id        String      @id @default(uuid())
-  userId    String      @map("user_id")
-  name      String
-  type      ContactType @default(PERSON)
-  phone     String?
-  email     String?
-  notes     String?
-  createdAt DateTime    @default(now()) @map("created_at")
-  updatedAt DateTime    @updatedAt @map("updated_at")
+  id         String      @id @default(uuid())
+  userId     String      @map("user_id")
+  name       String
+  type       ContactType @default(PERSON)
+  documentId String?     @map("document_id")
+  phone      String?
+  email      String?
+  notes      String?
+  createdAt  DateTime    @default(now()) @map("created_at")
+  updatedAt  DateTime    @updatedAt @map("updated_at")
 
   user         User          @relation(fields: [userId], references: [id], onDelete: Cascade)
   transactions Transaction[]
@@ -202,6 +206,7 @@ model Transaction {
   amountVes        Decimal         @map("amount_ves") @db.Decimal(18, 2)
   transactionDate  DateTime        @map("transaction_date")
   description      String?
+  reference        String?
   createdViaAi     Boolean         @default(false) @map("created_via_ai")
   createdAt        DateTime        @default(now()) @map("created_at")
   updatedAt        DateTime        @updatedAt @map("updated_at")

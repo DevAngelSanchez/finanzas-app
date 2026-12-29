@@ -39,6 +39,11 @@ export class ConfirmReceiptDto {
   @IsString()
   description?: string;
 
+  @ApiPropertyOptional({ example: '008544756598' })
+  @IsOptional()
+  @IsString()
+  reference?: string;
+
   @ApiPropertyOptional()
   @IsOptional()
   @IsNumber()
@@ -74,6 +79,16 @@ export class ConfirmReceiptDto {
   @IsOptional()
   @IsEnum(ContactType)
   newContactType?: ContactType;
+
+  @ApiPropertyOptional({ example: '04123515211' })
+  @IsOptional()
+  @IsString()
+  newContactPhone?: string;
+
+  @ApiPropertyOptional({ example: '5184158' })
+  @IsOptional()
+  @IsString()
+  newContactDocumentId?: string;
 
   @ApiPropertyOptional({ default: false })
   @IsOptional()

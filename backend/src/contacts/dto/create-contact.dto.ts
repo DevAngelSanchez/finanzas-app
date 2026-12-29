@@ -13,6 +13,11 @@ export class CreateContactDto {
   @IsEnum(ContactType)
   type?: ContactType;
 
+  @ApiPropertyOptional({ example: 'V-5184158', description: 'Cédula o RIF del contacto' })
+  @IsOptional()
+  @IsString()
+  documentId?: string;
+
   @ApiPropertyOptional({ example: '+58 412-0000000' })
   @IsOptional()
   @IsString()

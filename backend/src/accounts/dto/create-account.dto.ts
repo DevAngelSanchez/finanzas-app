@@ -20,4 +20,19 @@ export class CreateAccountDto {
   @IsOptional()
   @IsNumber()
   initialBalance?: number;
+
+  @ApiPropertyOptional({ example: '0102', description: 'Código bancario SUDEBAN (4 dígitos)' })
+  @IsOptional()
+  @IsString()
+  bankCode?: string;
+
+  @ApiPropertyOptional({ example: 'Banco de Venezuela' })
+  @IsOptional()
+  @IsString()
+  bankName?: string;
+
+  @ApiPropertyOptional({ example: '9385', description: 'Últimos 4 dígitos de la cuenta o tarjeta' })
+  @IsOptional()
+  @IsString()
+  accountLast4?: string;
 }

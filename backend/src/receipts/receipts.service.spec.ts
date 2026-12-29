@@ -10,7 +10,8 @@ describe('ReceiptsService', () => {
   let service: ReceiptsService;
   let prisma: {
     category: { findMany: jest.Mock };
-    contact: { findMany: jest.Mock; findFirst: jest.Mock; create: jest.Mock };
+    contact: { findMany: jest.Mock; findFirst: jest.Mock; create: jest.Mock; update: jest.Mock };
+    account: { findMany: jest.Mock };
     receipt: { create: jest.Mock; findFirst: jest.Mock; update: jest.Mock; findMany: jest.Mock };
   };
   let configService: { get: jest.Mock };
@@ -19,7 +20,8 @@ describe('ReceiptsService', () => {
   beforeEach(() => {
     prisma = {
       category: { findMany: jest.fn() },
-      contact: { findMany: jest.fn(), findFirst: jest.fn(), create: jest.fn() },
+      contact: { findMany: jest.fn(), findFirst: jest.fn(), create: jest.fn(), update: jest.fn() },
+      account: { findMany: jest.fn().mockResolvedValue([]) },
       receipt: {
         create: jest.fn(),
         findFirst: jest.fn(),
@@ -138,6 +140,97 @@ describe('ReceiptsService', () => {
     expect(res.matchedCategoryId).toBe('cat-food');
     expect(res.extracted.items).toHaveLength(1);
     expect(res.conversionPreview?.amountVes).toBe(625);
+  });
+
+  it('auto-matches Pago Móvil contact by cédula/phone, origin account by bankCode+last4, and falls back on 503', async () => {
+    prisma.category.findMany.mockResolvedValue([
+      { id: 'cat-srv', name: 'Servicios', type: 'EXPENSE' },
+    ]);
+    prisma.contact.findMany.mockResolvedValue([
+      {
+        id: 'con-pedro',
+        name: 'Pedro Sanchez',
+        type: ContactType.PERSON,
+        documentId: 'V-5184158',
+        phone: '04123515211',
+      },
+    ]);
+    prisma.account.findMany.mockResolvedValue([
+      {
+        id: 'acc-bdv',
+        name: 'BDV Bs.',
+        currency: Currency.VES,
+        bankCode: '0102',
+        accountLast4: '9385',
+      },
+    ]);
+    prisma.receipt.create.mockResolvedValue({
+      id: 'rec-pm',
+      fileUrl: 'pm.jpg',
+      mimeType: 'image/jpeg',
+      status: ReceiptStatus.PENDING_REVIEW,
+      aiConfidence: '0.96',
+    });
+    transactionsService.resolveHistoricalConversion.mockResolvedValue({
+      exchangeRateUsed: 50,
+      rateSource: RateSource.BCV_USD,
+      amountUsd: 100.2,
+      amountVes: 5010,
+    });
+
+    const fetchMock = jest
+      .spyOn(global, 'fetch')
+      .mockResolvedValueOnce({
+        ok: false,
+        status: 503,
+        text: async () => 'overloaded',
+      } as Response)
+      .mockResolvedValueOnce({
+        ok: true,
+        status: 200,
+        json: async () => ({
+          candidates: [
+            {
+              content: {
+                parts: [
+                  {
+                    text: JSON.stringify({
+                      type: 'EXPENSE',
+                      merchantName: null,
+                      merchantType: 'PERSON',
+                      amount: 5010,
+                      currency: 'VES',
+                      transactionDate: '2026-12-28',
+                      description: 'pago agua',
+                      reference: '008544756598',
+                      counterpartyDocumentId: '5184158',
+                      counterpartyPhone: '04123515211',
+                      originBankCode: '0102',
+                      originAccountLast4: '9385',
+                      suggestedCategoryName: 'Servicios',
+                      confidence: 0.96,
+                      items: [],
+                    }),
+                  },
+                ],
+              },
+            },
+          ],
+        }),
+      } as Response);
+
+    const res = await service.scanReceipt('u-1', {
+      originalname: 'pagomovil.jpg',
+      mimetype: 'image/jpeg',
+      buffer: Buffer.from('fake-img'),
+      size: 8,
+    });
+
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(res.matchedAccountId).toBe('acc-bdv');
+    expect(res.matchedContactId).toBe('con-pedro');
+    expect(res.matchedCategoryId).toBe('cat-srv');
+    expect(res.extracted.reference).toBe('008544756598');
   });
 
   it('confirms a receipt, auto-creates missing contact, and saves AI transaction', async () => {

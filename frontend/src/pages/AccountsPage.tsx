@@ -14,6 +14,7 @@ import {
   invalidateAfterTransactionChange,
   useAccountsQuery,
 } from '../lib/queries';
+import { findBankByCode, VENEZUELAN_BANKS } from '../lib/venezuelanBanks';
 import type { Account, AccountType, Currency, Transaction, TransactionsResponse } from '../types';
 
 const typeLabels: Record<AccountType, string> = {
@@ -30,8 +31,10 @@ export default function AccountsPage() {
   const [mobileCreateOpen, setMobileCreateOpen] = useState(false);
   const [name, setName] = useState('');
   const [type, setType] = useState<AccountType>('BANK');
-  const [currency, setCurrency] = useState<Currency>('USD');
+  const [currency, setCurrency] = useState<Currency>('VES');
   const [initialBalance, setInitialBalance] = useState('0');
+  const [bankCode, setBankCode] = useState('');
+  const [accountLast4, setAccountLast4] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
 
@@ -61,6 +64,7 @@ export default function AccountsPage() {
     setError(null);
     setSaving(true);
     try {
+      const selectedBank = findBankByCode(bankCode);
       await apiRequest('/accounts', {
         method: 'POST',
         body: JSON.stringify({
@@ -68,10 +72,15 @@ export default function AccountsPage() {
           type,
           currency,
           initialBalance: parseDecimal(initialBalance) || 0,
+          bankCode: bankCode || undefined,
+          bankName: selectedBank?.name || undefined,
+          accountLast4: accountLast4.replace(/\D/g, '').slice(-4) || undefined,
         }),
       });
       setName('');
       setInitialBalance('0');
+      setBankCode('');
+      setAccountLast4('');
       setMobileCreateOpen(false);
       await invalidateAfterAccountChange(queryClient);
       toast.success('Cuenta creada correctamente.');
@@ -256,6 +265,39 @@ export default function AccountsPage() {
           Crear
         </button>
 
+        {(type === 'BANK' || type === 'CARD') && (
+          <div className="grid gap-3 sm:grid-cols-3 lg:col-span-6">
+            <select
+              value={bankCode}
+              onChange={(e) => {
+                const code = e.target.value;
+                setBankCode(code);
+                const found = findBankByCode(code);
+                if (found && !name.trim()) {
+                  setName(`${found.shortName} ${currency === 'VES' ? 'Bs.' : currency}`);
+                }
+              }}
+              className="neu-input h-10 rounded-xl px-3 text-sm sm:col-span-2"
+            >
+              <option value="">Banco en Venezuela (opcional)</option>
+              {VENEZUELAN_BANKS.map((b) => (
+                <option key={b.code} value={b.code}>
+                  {b.code} — {b.name}
+                </option>
+              ))}
+            </select>
+            <input
+              type="text"
+              inputMode="numeric"
+              maxLength={4}
+              value={accountLast4}
+              onChange={(e) => setAccountLast4(e.target.value.replace(/\D/g, '').slice(0, 4))}
+              placeholder="Últimos 4 dígitos (ej. 9385)"
+              className="neu-input h-10 rounded-xl px-3 text-sm"
+            />
+          </div>
+        )}
+
         {error && (
           <p className="text-xs text-rose-600 dark:text-rose-400 lg:col-span-6">{error}</p>
         )}
@@ -303,6 +345,39 @@ export default function AccountsPage() {
             </select>
           </div>
 
+          {(type === 'BANK' || type === 'CARD') && (
+            <div className="space-y-2.5">
+              <select
+                value={bankCode}
+                onChange={(e) => {
+                  const code = e.target.value;
+                  setBankCode(code);
+                  const found = findBankByCode(code);
+                  if (found && !name.trim()) {
+                    setName(`${found.shortName} ${currency === 'VES' ? 'Bs.' : currency}`);
+                  }
+                }}
+                className="neu-input h-11 w-full rounded-xl px-3 text-sm"
+              >
+                <option value="">Banco en Venezuela (opcional)</option>
+                {VENEZUELAN_BANKS.map((b) => (
+                  <option key={b.code} value={b.code}>
+                    {b.code} — {b.name}
+                  </option>
+                ))}
+              </select>
+              <input
+                type="text"
+                inputMode="numeric"
+                maxLength={4}
+                value={accountLast4}
+                onChange={(e) => setAccountLast4(e.target.value.replace(/\D/g, '').slice(0, 4))}
+                placeholder="Últimos 4 dígitos de cuenta (opcional, ej. 9385)"
+                className="neu-input h-11 w-full rounded-xl px-3.5 text-base"
+              />
+            </div>
+          )}
+
           <input
             type="text"
             inputMode="decimal"
@@ -341,6 +416,13 @@ export default function AccountsPage() {
                   {acc.name}
                   <ChevronRight className="h-3.5 w-3.5 text-slate-400" />
                 </h2>
+                {(acc.bankName || acc.accountLast4) && (
+                  <p className="mt-0.5 text-[11px] text-slate-500">
+                    {acc.bankName ? `${acc.bankName}` : ''}
+                    {acc.bankName && acc.accountLast4 ? ' · ' : ''}
+                    {acc.accountLast4 ? `****${acc.accountLast4}` : ''}
+                  </p>
+                )}
               </div>
               <button
                 type="button"

@@ -60,6 +60,11 @@ export class CreateTransactionDto {
   @IsString()
   description?: string;
 
+  @ApiPropertyOptional({ example: '008544756598', description: 'Número de referencia u operación bancaria' })
+  @IsOptional()
+  @IsString()
+  reference?: string;
+
   @ApiPropertyOptional({ description: 'Tasa manual en Bs. por unidad si difiere de la BCV' })
   @IsOptional()
   @IsNumber()

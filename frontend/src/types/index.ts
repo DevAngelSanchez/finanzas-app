@@ -24,6 +24,9 @@ export interface Account {
   type: AccountType;
   currency: Currency;
   initialBalance: number;
+  bankCode?: string | null;
+  bankName?: string | null;
+  accountLast4?: string | null;
   isActive: boolean;
   createdAt: string;
 }
@@ -55,6 +58,7 @@ export interface Contact {
   id: string;
   name: string;
   type: ContactType;
+  documentId?: string | null;
   phone?: string | null;
   email?: string | null;
   notes?: string | null;
@@ -82,6 +86,7 @@ export interface Transaction {
   amountVes: number;
   transactionDate: string;
   description?: string | null;
+  reference?: string | null;
   receiptId?: string | null;
   createdViaAi: boolean;
   account?: Account | null;
@@ -136,10 +141,16 @@ export interface ScanReceiptResponse {
     currency: Currency;
     transactionDate: string;
     description: string;
+    reference?: string | null;
+    counterpartyDocumentId?: string | null;
+    counterpartyPhone?: string | null;
+    originBankCode?: string | null;
+    originAccountLast4?: string | null;
     suggestedCategoryName: string | null;
     confidence: number;
     items: ExtractedReceiptItem[];
   };
+  matchedAccountId?: string | null;
   matchedContactId: string | null;
   matchedCategoryId: string | null;
   conversionPreview: {

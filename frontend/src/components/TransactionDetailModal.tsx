@@ -92,6 +92,11 @@ export default function TransactionDetailModal({
                   {transaction.contact.name}
                 </span>
               )}
+              {transaction.reference && (
+                <span className="neu-inset-sm tabular-nums rounded-full px-2.5 py-1 font-medium text-slate-600 dark:text-slate-300">
+                  Ref. {transaction.reference}
+                </span>
+              )}
             </div>
 
             <div className="neu-inset tabular-nums grid grid-cols-2 gap-3 rounded-2xl p-3.5 text-xs">

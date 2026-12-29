@@ -22,6 +22,7 @@ export default function ContactsPage() {
 
   const [name, setName] = useState('');
   const [type, setType] = useState<ContactType>('COMPANY');
+  const [documentId, setDocumentId] = useState('');
   const [phone, setPhone] = useState('');
   const [notes, setNotes] = useState('');
   const [error, setError] = useState<string | null>(null);
@@ -30,6 +31,7 @@ export default function ContactsPage() {
   const [editingContact, setEditingContact] = useState<Contact | null>(null);
   const [editName, setEditName] = useState('');
   const [editType, setEditType] = useState<ContactType>('COMPANY');
+  const [editDocumentId, setEditDocumentId] = useState('');
   const [editPhone, setEditPhone] = useState('');
   const [editEmail, setEditEmail] = useState('');
   const [editNotes, setEditNotes] = useState('');
@@ -48,11 +50,13 @@ export default function ContactsPage() {
         body: JSON.stringify({
           name,
           type,
+          documentId: documentId || undefined,
           phone: phone || undefined,
           notes: notes || undefined,
         }),
       });
       setName('');
+      setDocumentId('');
       setPhone('');
       setNotes('');
       setMobileCreateOpen(false);
@@ -67,6 +71,7 @@ export default function ContactsPage() {
     setEditingContact(contact);
     setEditName(contact.name);
     setEditType(contact.type);
+    setEditDocumentId(contact.documentId ?? '');
     setEditPhone(contact.phone ?? '');
     setEditEmail(contact.email ?? '');
     setEditNotes(contact.notes ?? '');
@@ -84,6 +89,7 @@ export default function ContactsPage() {
         body: JSON.stringify({
           name: editName,
           type: editType,
+          documentId: editDocumentId || undefined,
           phone: editPhone || undefined,
           email: editEmail || undefined,
           notes: editNotes || undefined,
@@ -175,16 +181,16 @@ export default function ContactsPage() {
         </select>
         <input
           type="text"
-          value={phone}
-          onChange={(e) => setPhone(e.target.value)}
-          placeholder="Teléfono (opcional)"
+          value={documentId}
+          onChange={(e) => setDocumentId(e.target.value)}
+          placeholder="Cédula / RIF (opcional)"
           className="neu-input h-10 rounded-xl px-3 text-sm"
         />
         <input
           type="text"
-          value={notes}
-          onChange={(e) => setNotes(e.target.value)}
-          placeholder="Nota / RIF (opcional)"
+          value={phone}
+          onChange={(e) => setPhone(e.target.value)}
+          placeholder="Teléfono (opcional)"
           className="neu-input h-10 rounded-xl px-3 text-sm"
         />
         <button
@@ -226,9 +232,16 @@ export default function ContactsPage() {
           </select>
           <input
             type="text"
+            value={documentId}
+            onChange={(e) => setDocumentId(e.target.value)}
+            placeholder="Cédula / RIF (opcional, ej. V-5184158)"
+            className="neu-input h-11 w-full rounded-xl px-3.5 text-base"
+          />
+          <input
+            type="text"
             value={phone}
             onChange={(e) => setPhone(e.target.value)}
-            placeholder="Teléfono (opcional)"
+            placeholder="Teléfono Pago Móvil (opcional, ej. 0412...)"
             className="neu-input h-11 w-full rounded-xl px-3.5 text-base"
           />
           <input
@@ -309,6 +322,7 @@ export default function ContactsPage() {
                       <p className="text-[11px] text-slate-500">
                         {c.type === 'COMPANY' ? 'Empresa' : 'Persona'} · {c.transactionsCount ?? 0}{' '}
                         mov.
+                        {c.documentId ? ` · ${c.documentId}` : ''}
                       </p>
                     </div>
                   </div>
@@ -431,16 +445,28 @@ export default function ContactsPage() {
               className="neu-input h-11 w-full rounded-xl px-3.5 text-base"
             />
           </div>
-          <div>
-            <label className="mb-1 block text-xs text-slate-500">Tipo</label>
-            <select
-              value={editType}
-              onChange={(e) => setEditType(e.target.value as ContactType)}
-              className="neu-input h-11 w-full rounded-xl px-3 text-sm"
-            >
-              <option value="COMPANY">Empresa / Comercio</option>
-              <option value="PERSON">Persona</option>
-            </select>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <div>
+              <label className="mb-1 block text-xs text-slate-500">Tipo</label>
+              <select
+                value={editType}
+                onChange={(e) => setEditType(e.target.value as ContactType)}
+                className="neu-input h-11 w-full rounded-xl px-3 text-sm"
+              >
+                <option value="COMPANY">Empresa / Comercio</option>
+                <option value="PERSON">Persona</option>
+              </select>
+            </div>
+            <div>
+              <label className="mb-1 block text-xs text-slate-500">Cédula / RIF</label>
+              <input
+                type="text"
+                value={editDocumentId}
+                onChange={(e) => setEditDocumentId(e.target.value)}
+                placeholder="Ej. V-5184158"
+                className="neu-input h-11 w-full rounded-xl px-3.5 text-sm"
+              />
+            </div>
           </div>
           <div className="grid gap-3 sm:grid-cols-2">
             <div>
