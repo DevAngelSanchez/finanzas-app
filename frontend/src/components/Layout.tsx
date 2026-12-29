@@ -207,7 +207,7 @@ export default function Layout() {
                   DevAngelSanchez
                 </a>
                 <span aria-hidden="true">·</span>
-                <span className="tabular-nums font-medium">v1.4.0</span>
+                <span className="tabular-nums font-medium">v1.4.1</span>
               </div>
             </div>
           </footer>
