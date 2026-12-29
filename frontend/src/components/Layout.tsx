@@ -301,7 +301,7 @@ export default function Layout() {
             <NavLink
               to="/scan"
               aria-label="Escanear recibo con IA"
-              className="neu-btn-primary mb-1 -mt-6 flex h-14 w-14 items-center justify-center rounded-full active:scale-95"
+              className="neu-fab mb-1 -mt-6 flex h-14 w-14 items-center justify-center rounded-full"
             >
               <Camera className="h-6 w-6" />
             </NavLink>

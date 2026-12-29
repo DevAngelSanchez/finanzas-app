@@ -10,6 +10,8 @@
   --neu-divider: rgba(148, 163, 184, 0.25);
   --neu-text: #1e293b;
   --neu-text-muted: #5b677a;
+  --neu-accent: #3b5bdb;
+  --neu-accent-ring: rgba(59, 91, 219, 0.22);
 }
 
 .dark {
@@ -21,19 +23,18 @@
   --neu-divider: rgba(255, 255, 255, 0.07);
   --neu-text: #edf2f7;
   --neu-text-muted: #8f9bb0;
+  --neu-accent: #7c93ff;
+  --neu-accent-ring: rgba(124, 147, 255, 0.25);
 }
 
 @layer base {
   html,
   body {
+    font-family: 'Plus Jakarta Sans', system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
     overscroll-behavior-y: contain;
     -webkit-tap-highlight-color: transparent;
     background-color: var(--neu-bg);
     color: var(--neu-text);
-  }
-
-  body {
-    font-feature-settings: "cv02", "cv03", "cv04", "cv11";
   }
 
   .tabular-nums {
@@ -84,7 +85,7 @@
   box-shadow:
     4px 4px 9px var(--neu-shadow-dark),
     -4px -4px 9px var(--neu-shadow-light);
-  transition: box-shadow 0.16s ease, transform 0.12s ease;
+  transition: box-shadow 0.16s ease, transform 0.12s ease, color 0.15s ease;
 }
 
 .neu-btn:hover:not(:disabled) {
@@ -99,24 +100,46 @@
     inset -3px -3px 6px var(--neu-shadow-light);
 }
 
+/* Primary CTA in authentic Soft UI Neumorphism */
 .neu-btn-primary {
-  background: linear-gradient(145deg, #323c4d, #232b38);
-  color: #f8fafc;
-  border: 1px solid rgba(255, 255, 255, 0.12);
+  background-color: var(--neu-surface);
+  color: var(--neu-accent);
+  border: 1px solid var(--neu-accent-ring);
   box-shadow:
     5px 5px 11px var(--neu-shadow-dark),
-    -4px -4px 10px var(--neu-shadow-light);
-  transition: box-shadow 0.16s ease, transform 0.12s ease, opacity 0.15s ease;
+    -5px -5px 11px var(--neu-shadow-light);
+  transition: box-shadow 0.16s ease, transform 0.12s ease, border-color 0.15s ease;
 }
 
-.dark .neu-btn-primary {
-  background: linear-gradient(145deg, #e2e8f0, #cbd5e1);
-  color: #16191e;
-  border: 1px solid rgba(255, 255, 255, 0.3);
+.neu-btn-primary:hover:not(:disabled) {
+  box-shadow:
+    7px 7px 14px var(--neu-shadow-dark),
+    -7px -7px 14px var(--neu-shadow-light);
 }
 
 .neu-btn-primary:active:not(:disabled) {
+  box-shadow:
+    inset 3.5px 3.5px 7px var(--neu-shadow-dark),
+    inset -3.5px -3.5px 7px var(--neu-shadow-light);
   transform: scale(0.985);
+}
+
+/* Sculpted Circular Neumorphic FAB for Mobile Camera Scanner */
+.neu-fab {
+  background-color: var(--neu-surface);
+  color: var(--neu-accent);
+  border: 1.5px solid var(--neu-accent-ring);
+  box-shadow:
+    6px 6px 12px var(--neu-shadow-dark),
+    -6px -6px 12px var(--neu-shadow-light);
+  transition: box-shadow 0.16s ease, transform 0.12s ease;
+}
+
+.neu-fab:active {
+  box-shadow:
+    inset 4px 4px 8px var(--neu-shadow-dark),
+    inset -4px -4px 8px var(--neu-shadow-light);
+  transform: scale(0.96);
 }
 
 .neu-input {
@@ -131,7 +154,7 @@
 }
 
 .neu-input:focus {
-  border-color: rgba(100, 116, 139, 0.35);
+  border-color: var(--neu-accent-ring);
   box-shadow:
     inset 4px 4px 9px var(--neu-shadow-dark),
     inset -4px -4px 9px var(--neu-shadow-light);
