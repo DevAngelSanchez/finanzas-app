@@ -1,0 +1,404 @@
+import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import { Currency, Prisma, RateSource, TransactionType } from '@prisma/client';
+import { ExchangeRatesService } from '../exchange-rates/exchange-rates.service';
+import { PrismaService } from '../prisma/prisma.service';
+import { CreateTransactionDto } from './dto/create-transaction.dto';
+
+export interface TransactionFilters {
+  type?: TransactionType;
+  categoryId?: string;
+  contactId?: string;
+  accountId?: string;
+  currency?: Currency;
+  from?: string;
+  to?: string;
+  search?: string;
+  page?: number;
+  limit?: number;
+}
+
+@Injectable()
+export class TransactionsService {
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly exchangeRatesService: ExchangeRatesService,
+  ) {}
+
+  async create(userId: string, dto: CreateTransactionDto) {
+    const txDate = dto.transactionDate ? new Date(dto.transactionDate) : new Date();
+    const conversion = await this.resolveHistoricalConversion(
+      dto.originalAmount,
+      dto.originalCurrency,
+      txDate,
+      dto.manualRate,
+      dto.rateSource,
+    );
+
+    const created = await this.prisma.transaction.create({
+      data: {
+        userId,
+        type: dto.type,
+        originalAmount: dto.originalAmount,
+        originalCurrency: dto.originalCurrency,
+        exchangeRateUsed: conversion.exchangeRateUsed,
+        rateSource: conversion.rateSource,
+        amountUsd: conversion.amountUsd,
+        amountVes: conversion.amountVes,
+        transactionDate: txDate,
+        description: dto.description?.trim() || null,
+        accountId: dto.accountId || null,
+        contactId: dto.contactId || null,
+        categoryId: dto.categoryId || null,
+        receiptId: dto.receiptId || null,
+        createdViaAi: dto.createdViaAi ?? false,
+        ...(dto.items?.length
+          ? {
+              items: {
+                create: dto.items.map((item) => ({
+                  name: item.name.trim(),
+                  quantity: item.quantity ?? 1,
+                  unitPrice: item.unitPrice,
+                  totalPrice: item.totalPrice,
+                })),
+              },
+            }
+          : {}),
+      },
+      include: {
+        account: true,
+        contact: true,
+        category: true,
+        items: true,
+      },
+    });
+
+    return this.serializeTransaction(created);
+  }
+
+  async findAll(userId: string, filters: TransactionFilters = {}) {
+    const page = Math.max(filters.page ?? 1, 1);
+    const limit = Math.min(Math.max(filters.limit ?? 25, 1), 100);
+    const search = filters.search?.trim();
+
+    const where: Prisma.TransactionWhereInput = {
+      userId,
+      ...(filters.type ? { type: filters.type } : {}),
+      ...(filters.categoryId ? { categoryId: filters.categoryId } : {}),
+      ...(filters.contactId ? { contactId: filters.contactId } : {}),
+      ...(filters.accountId ? { accountId: filters.accountId } : {}),
+      ...(filters.currency ? { originalCurrency: filters.currency } : {}),
+      ...(filters.from || filters.to
+        ? {
+            transactionDate: {
+              ...(filters.from ? { gte: new Date(`${filters.from.slice(0, 10)}T00:00:00.000Z`) } : {}),
+              ...(filters.to ? { lte: new Date(`${filters.to.slice(0, 10)}T23:59:59.999Z`) } : {}),
+            },
+          }
+        : {}),
+      ...(search
+        ? {
+            OR: [
+              { description: { contains: search, mode: 'insensitive' } },
+              { contact: { name: { contains: search, mode: 'insensitive' } } },
+              { category: { name: { contains: search, mode: 'insensitive' } } },
+              { items: { some: { name: { contains: search, mode: 'insensitive' } } } },
+            ],
+          }
+        : {}),
+    };
+
+    const [rows, total, grouped] = await Promise.all([
+      this.prisma.transaction.findMany({
+        where,
+        include: {
+          account: true,
+          contact: true,
+          category: true,
+          items: true,
+        },
+        orderBy: [{ transactionDate: 'desc' }, { createdAt: 'desc' }],
+        skip: (page - 1) * limit,
+        take: limit,
+      }),
+      this.prisma.transaction.count({ where }),
+      this.prisma.transaction.groupBy({
+        by: ['type'],
+        where,
+        _sum: {
+          amountUsd: true,
+          amountVes: true,
+        },
+      }),
+    ]);
+
+    let totalIncomeUsd = 0;
+    let totalExpenseUsd = 0;
+    let totalIncomeVes = 0;
+    let totalExpenseVes = 0;
+
+    for (const bucket of grouped) {
+      if (bucket.type === TransactionType.INCOME) {
+        totalIncomeUsd = Number(bucket._sum.amountUsd ?? 0);
+        totalIncomeVes = Number(bucket._sum.amountVes ?? 0);
+      } else if (bucket.type === TransactionType.EXPENSE) {
+        totalExpenseUsd = Number(bucket._sum.amountUsd ?? 0);
+        totalExpenseVes = Number(bucket._sum.amountVes ?? 0);
+      }
+    }
+
+    return {
+      data: rows.map((row) => this.serializeTransaction(row)),
+      total,
+      page,
+      limit,
+      summary: {
+        totalIncomeUsd: this.round2(totalIncomeUsd),
+        totalExpenseUsd: this.round2(totalExpenseUsd),
+        netUsd: this.round2(totalIncomeUsd - totalExpenseUsd),
+        totalIncomeVes: this.round2(totalIncomeVes),
+        totalExpenseVes: this.round2(totalExpenseVes),
+        netVes: this.round2(totalIncomeVes - totalExpenseVes),
+      },
+    };
+  }
+
+  async findOne(userId: string, id: string) {
+    const tx = await this.prisma.transaction.findFirst({
+      where: { id, userId },
+      include: {
+        account: true,
+        contact: true,
+        category: true,
+        items: true,
+        receipt: true,
+      },
+    });
+
+    if (!tx) {
+      throw new NotFoundException('Movimiento no encontrado.');
+    }
+
+    return this.serializeTransaction(tx);
+  }
+
+  async remove(userId: string, id: string) {
+    const existing = await this.prisma.transaction.findFirst({ where: { id, userId } });
+    if (!existing) {
+      throw new NotFoundException('Movimiento no encontrado.');
+    }
+
+    await this.prisma.transaction.delete({ where: { id } });
+    return { deleted: true, id };
+  }
+
+  async getAnalytics(userId: string, months = 6) {
+    const count = Math.min(Math.max(months, 1), 24);
+    const now = new Date();
+    const startDate = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - (count - 1), 1));
+
+    const transactions = await this.prisma.transaction.findMany({
+      where: {
+        userId,
+        transactionDate: { gte: startDate },
+      },
+      include: {
+        category: true,
+      },
+      orderBy: { transactionDate: 'asc' },
+    });
+
+    const monthlyMap = new Map<string, { month: string; incomeUsd: number; expenseUsd: number }>();
+    for (let i = 0; i < count; i++) {
+      const d = new Date(Date.UTC(startDate.getUTCFullYear(), startDate.getUTCMonth() + i, 1));
+      const key = d.toISOString().slice(0, 7);
+      monthlyMap.set(key, { month: key, incomeUsd: 0, expenseUsd: 0 });
+    }
+
+    const categoryMap = new Map<
+      string,
+      { categoryId: string | null; name: string; color: string; totalUsd: number }
+    >();
+    let totalExpensesUsd = 0;
+
+    for (const tx of transactions) {
+      const monthKey = tx.transactionDate.toISOString().slice(0, 7);
+      const bucket = monthlyMap.get(monthKey);
+      const usd = Number(tx.amountUsd);
+
+      if (bucket) {
+        if (tx.type === TransactionType.INCOME) {
+          bucket.incomeUsd += usd;
+        } else if (tx.type === TransactionType.EXPENSE) {
+          bucket.expenseUsd += usd;
+        }
+      }
+
+      if (tx.type === TransactionType.EXPENSE) {
+        totalExpensesUsd += usd;
+        const catKey = tx.categoryId ?? 'uncategorized';
+        const existing = categoryMap.get(catKey) ?? {
+          categoryId: tx.categoryId,
+          name: tx.category?.name ?? 'Sin categoría',
+          color: tx.category?.color ?? '#78716c',
+          totalUsd: 0,
+        };
+        existing.totalUsd += usd;
+        categoryMap.set(catKey, existing);
+      }
+    }
+
+    const monthlySeries = Array.from(monthlyMap.values()).map((item) => ({
+      month: item.month,
+      incomeUsd: this.round2(item.incomeUsd),
+      expenseUsd: this.round2(item.expenseUsd),
+      netUsd: this.round2(item.incomeUsd - item.expenseUsd),
+    }));
+
+    const expensesByCategory = Array.from(categoryMap.values())
+      .map((cat) => ({
+        ...cat,
+        totalUsd: this.round2(cat.totalUsd),
+        percentage:
+          totalExpensesUsd > 0 ? Math.round((cat.totalUsd / totalExpensesUsd) * 1000) / 10 : 0,
+      }))
+      .sort((a, b) => b.totalUsd - a.totalUsd);
+
+    return {
+      months: count,
+      monthlySeries,
+      expensesByCategory,
+      totalExpensesUsd: this.round2(totalExpensesUsd),
+    };
+  }
+
+  async resolveHistoricalConversion(
+    amount: number,
+    currency: Currency,
+    date: Date,
+    manualRate?: number,
+    requestedSource?: RateSource,
+  ): Promise<{
+    exchangeRateUsed: number;
+    rateSource: RateSource;
+    amountUsd: number;
+    amountVes: number;
+  }> {
+    if (currency === Currency.USD) {
+      const rate =
+        manualRate ??
+        (await this.exchangeRatesService.getRateForDate(Currency.USD, date, RateSource.BCV_USD)) ??
+        (await this.exchangeRatesService.getRateForDate(Currency.USD, date));
+
+      if (!rate) {
+        throw new BadRequestException(
+          'No hay tasa BCV USD registrada para esa fecha. Sincroniza el BCV o indica una tasa manual.',
+        );
+      }
+
+      return {
+        exchangeRateUsed: rate,
+        rateSource: manualRate ? RateSource.MANUAL : (requestedSource ?? RateSource.BCV_USD),
+        amountUsd: this.round2(amount),
+        amountVes: this.round2(amount * rate),
+      };
+    }
+
+    if (currency === Currency.VES) {
+      const rate =
+        manualRate ??
+        (await this.exchangeRatesService.getRateForDate(Currency.USD, date, RateSource.BCV_USD)) ??
+        (await this.exchangeRatesService.getRateForDate(Currency.USD, date));
+
+      if (!rate) {
+        throw new BadRequestException(
+          'No hay tasa BCV USD registrada para convertir bolívares. Sincroniza el BCV o indica una tasa manual.',
+        );
+      }
+
+      return {
+        exchangeRateUsed: rate,
+        rateSource: manualRate ? RateSource.MANUAL : (requestedSource ?? RateSource.BCV_USD),
+        amountUsd: this.round2(amount / rate),
+        amountVes: this.round2(amount),
+      };
+    }
+
+    if (currency === Currency.USDT) {
+      const rate =
+        manualRate ??
+        (await this.exchangeRatesService.getRateForDate(Currency.USDT, date, RateSource.USDT_REF)) ??
+        (await this.exchangeRatesService.getRateForDate(Currency.USD, date, RateSource.BCV_USD));
+
+      if (!rate) {
+        throw new BadRequestException(
+          'No hay tasa de referencia para USDT/USD en esa fecha. Indica una tasa manual.',
+        );
+      }
+
+      return {
+        exchangeRateUsed: rate,
+        rateSource: manualRate ? RateSource.MANUAL : (requestedSource ?? RateSource.USDT_REF),
+        amountUsd: this.round2(amount),
+        amountVes: this.round2(amount * rate),
+      };
+    }
+
+    // EUR: convierte a VES con tasa BCV EUR y consolida a USD con BCV USD del mismo día
+    const eurRate =
+      manualRate ??
+      (await this.exchangeRatesService.getRateForDate(Currency.EUR, date, RateSource.BCV_EUR)) ??
+      (await this.exchangeRatesService.getRateForDate(Currency.EUR, date));
+
+    if (!eurRate) {
+      throw new BadRequestException(
+        'No hay tasa BCV EUR registrada para esa fecha. Sincroniza el BCV o indica una tasa manual.',
+      );
+    }
+
+    const usdRate =
+      (await this.exchangeRatesService.getRateForDate(Currency.USD, date, RateSource.BCV_USD)) ??
+      eurRate;
+
+    const amountVes = this.round2(amount * eurRate);
+    const amountUsd = this.round2(amountVes / usdRate);
+
+    return {
+      exchangeRateUsed: eurRate,
+      rateSource: manualRate ? RateSource.MANUAL : (requestedSource ?? RateSource.BCV_EUR),
+      amountUsd,
+      amountVes,
+    };
+  }
+
+  private round2(value: number): number {
+    return Math.round(value * 100) / 100;
+  }
+
+  private serializeTransaction<
+    T extends {
+      originalAmount: unknown;
+      exchangeRateUsed: unknown;
+      amountUsd: unknown;
+      amountVes: unknown;
+      items?: Array<{ quantity: unknown; unitPrice: unknown; totalPrice: unknown }>;
+    },
+  >(tx: T) {
+    return {
+      ...tx,
+      originalAmount: Number(tx.originalAmount),
+      exchangeRateUsed: Number(tx.exchangeRateUsed),
+      amountUsd: Number(tx.amountUsd),
+      amountVes: Number(tx.amountVes),
+      ...(tx.items
+        ? {
+            items: tx.items.map((item) => ({
+              ...item,
+              quantity: Number(item.quantity),
+              unitPrice: Number(item.unitPrice),
+              totalPrice: Number(item.totalPrice),
+            })),
+          }
+        : {}),
+    };
+  }
+}
