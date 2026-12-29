@@ -831,7 +831,7 @@ export default function TransactionsPage() {
           <form
             onSubmit={handleSubmit}
             onClick={(e) => e.stopPropagation()}
-            className="neu-card safe-bottom max-h-[90vh] w-full space-y-3.5 overflow-y-auto rounded-t-3xl p-5"
+            className="neu-card neu-sheet-enter safe-bottom max-h-[90vh] w-full space-y-3.5 overflow-y-auto rounded-t-3xl p-5"
           >
             <div className="flex items-center justify-between">
               <h2 className="text-base font-bold text-slate-800 dark:text-white">
@@ -1002,7 +1002,7 @@ export default function TransactionsPage() {
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="neu-card safe-bottom max-h-[85vh] w-full space-y-4 overflow-y-auto rounded-t-3xl p-5"
+            className="neu-card neu-sheet-enter safe-bottom max-h-[85vh] w-full space-y-4 overflow-y-auto rounded-t-3xl p-5"
           >
             <div className="flex items-start justify-between gap-2">
               <div>

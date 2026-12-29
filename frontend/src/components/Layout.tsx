@@ -196,7 +196,9 @@ export default function Layout() {
 
         {/* Page Content */}
         <main className="w-full flex-1 px-4 pt-5 pb-28 sm:px-6 md:py-6 lg:px-8 xl:px-10">
-          <Outlet />
+          <div key={location.pathname} className="neu-page-enter">
+            <Outlet />
+          </div>
         </main>
       </div>
 
@@ -207,7 +209,7 @@ export default function Layout() {
           onClick={() => setMoreOpen(false)}
         >
           <div
-            className="neu-card safe-bottom w-full rounded-t-3xl p-5"
+            className="neu-card neu-sheet-enter safe-bottom w-full rounded-t-3xl p-5"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="mb-4 flex items-center justify-between">

@@ -12,6 +12,7 @@
   --neu-text-muted: #5b677a;
   --neu-accent: #3b5bdb;
   --neu-accent-ring: rgba(59, 91, 219, 0.22);
+  --neu-ease: cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .dark {
@@ -40,6 +41,17 @@
   .tabular-nums {
     font-variant-numeric: tabular-nums;
   }
+
+  button,
+  a {
+    transition:
+      color 0.2s var(--neu-ease),
+      background-color 0.2s var(--neu-ease),
+      border-color 0.2s var(--neu-ease),
+      box-shadow 0.24s var(--neu-ease),
+      transform 0.2s var(--neu-ease),
+      opacity 0.2s ease;
+  }
 }
 
 .neu-bg {
@@ -53,6 +65,7 @@
   box-shadow:
     7px 7px 14px var(--neu-shadow-dark),
     -7px -7px 14px var(--neu-shadow-light);
+  transition: box-shadow 0.24s var(--neu-ease), transform 0.22s var(--neu-ease);
 }
 
 .neu-card-sm {
@@ -61,6 +74,7 @@
   box-shadow:
     4px 4px 9px var(--neu-shadow-dark),
     -4px -4px 9px var(--neu-shadow-light);
+  transition: box-shadow 0.24s var(--neu-ease), transform 0.22s var(--neu-ease);
 }
 
 .neu-inset {
@@ -69,6 +83,7 @@
   box-shadow:
     inset 4px 4px 8px var(--neu-shadow-dark),
     inset -4px -4px 8px var(--neu-shadow-light);
+  transition: box-shadow 0.24s var(--neu-ease);
 }
 
 .neu-inset-sm {
@@ -77,6 +92,7 @@
   box-shadow:
     inset 2.5px 2.5px 5px var(--neu-shadow-dark),
     inset -2.5px -2.5px 5px var(--neu-shadow-light);
+  transition: box-shadow 0.24s var(--neu-ease);
 }
 
 .neu-btn {
@@ -85,19 +101,41 @@
   box-shadow:
     4px 4px 9px var(--neu-shadow-dark),
     -4px -4px 9px var(--neu-shadow-light);
-  transition: box-shadow 0.16s ease, transform 0.12s ease, color 0.15s ease;
+  cursor: pointer;
+  will-change: transform, box-shadow;
+  transition:
+    box-shadow 0.24s var(--neu-ease),
+    transform 0.2s var(--neu-ease),
+    color 0.2s var(--neu-ease),
+    border-color 0.2s var(--neu-ease);
+}
+
+.neu-btn svg,
+.neu-btn-primary svg,
+.neu-fab svg {
+  transition: transform 0.22s var(--neu-ease);
 }
 
 .neu-btn:hover:not(:disabled) {
+  transform: translateY(-1.5px);
   box-shadow:
-    6px 6px 12px var(--neu-shadow-dark),
-    -6px -6px 12px var(--neu-shadow-light);
+    6px 6px 13px var(--neu-shadow-dark),
+    -6px -6px 13px var(--neu-shadow-light);
+}
+
+.neu-btn:hover:not(:disabled) svg {
+  transform: scale(1.07);
 }
 
 .neu-btn:active:not(:disabled) {
+  transform: translateY(1px) scale(0.975);
   box-shadow:
-    inset 3px 3px 6px var(--neu-shadow-dark),
-    inset -3px -3px 6px var(--neu-shadow-light);
+    inset 3.5px 3.5px 7px var(--neu-shadow-dark),
+    inset -3.5px -3.5px 7px var(--neu-shadow-light);
+}
+
+.neu-btn:active:not(:disabled) svg {
+  transform: scale(0.93);
 }
 
 /* Primary CTA in authentic Soft UI Neumorphism */
@@ -108,20 +146,35 @@
   box-shadow:
     5px 5px 11px var(--neu-shadow-dark),
     -5px -5px 11px var(--neu-shadow-light);
-  transition: box-shadow 0.16s ease, transform 0.12s ease, border-color 0.15s ease;
+  cursor: pointer;
+  will-change: transform, box-shadow;
+  transition:
+    box-shadow 0.24s var(--neu-ease),
+    transform 0.2s var(--neu-ease),
+    border-color 0.2s var(--neu-ease),
+    filter 0.2s ease;
 }
 
 .neu-btn-primary:hover:not(:disabled) {
+  transform: translateY(-2px);
   box-shadow:
-    7px 7px 14px var(--neu-shadow-dark),
-    -7px -7px 14px var(--neu-shadow-light);
+    8px 8px 16px var(--neu-shadow-dark),
+    -8px -8px 16px var(--neu-shadow-light);
+}
+
+.neu-btn-primary:hover:not(:disabled) svg {
+  transform: scale(1.08);
 }
 
 .neu-btn-primary:active:not(:disabled) {
+  transform: translateY(1px) scale(0.97);
   box-shadow:
-    inset 3.5px 3.5px 7px var(--neu-shadow-dark),
-    inset -3.5px -3.5px 7px var(--neu-shadow-light);
-  transform: scale(0.985);
+    inset 4px 4px 8px var(--neu-shadow-dark),
+    inset -4px -4px 8px var(--neu-shadow-light);
+}
+
+.neu-btn-primary:active:not(:disabled) svg {
+  transform: scale(0.92);
 }
 
 /* Sculpted Circular Neumorphic FAB for Mobile Camera Scanner */
@@ -132,14 +185,24 @@
   box-shadow:
     6px 6px 12px var(--neu-shadow-dark),
     -6px -6px 12px var(--neu-shadow-light);
-  transition: box-shadow 0.16s ease, transform 0.12s ease;
+  will-change: transform, box-shadow;
+  transition:
+    box-shadow 0.24s var(--neu-ease),
+    transform 0.22s var(--neu-ease);
+}
+
+.neu-fab:hover {
+  transform: translateY(-2px) scale(1.03);
+  box-shadow:
+    8px 8px 16px var(--neu-shadow-dark),
+    -8px -8px 16px var(--neu-shadow-light);
 }
 
 .neu-fab:active {
+  transform: translateY(1px) scale(0.94);
   box-shadow:
     inset 4px 4px 8px var(--neu-shadow-dark),
     inset -4px -4px 8px var(--neu-shadow-light);
-  transform: scale(0.96);
 }
 
 .neu-input {
@@ -150,7 +213,9 @@
     inset 3px 3px 7px var(--neu-shadow-dark),
     inset -3px -3px 7px var(--neu-shadow-light);
   outline: none;
-  transition: box-shadow 0.15s ease, border-color 0.15s ease;
+  transition:
+    box-shadow 0.22s var(--neu-ease),
+    border-color 0.22s var(--neu-ease);
 }
 
 .neu-input:focus {
@@ -164,6 +229,46 @@
   border-color: var(--neu-divider);
 }
 
+/* Subtle Page & Sheet Motion */
+@keyframes neu-fade-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes neu-sheet-up {
+  from {
+    opacity: 0;
+    transform: translateY(20px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.neu-page-enter {
+  animation: neu-fade-in 0.26s var(--neu-ease) both;
+}
+
+.neu-sheet-enter {
+  animation: neu-sheet-up 0.28s var(--neu-ease) both;
+}
+
 .safe-bottom {
   padding-bottom: max(0.5rem, env(safe-area-inset-bottom));
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
 }

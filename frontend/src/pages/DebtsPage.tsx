@@ -231,7 +231,7 @@ export default function DebtsPage() {
           <form
             onSubmit={handleConfirmPay}
             onClick={(e) => e.stopPropagation()}
-            className="neu-card safe-bottom w-full max-w-md space-y-4 rounded-t-3xl p-5 md:rounded-3xl"
+            className="neu-card neu-sheet-enter safe-bottom w-full max-w-md space-y-4 rounded-t-3xl p-5 md:rounded-3xl"
           >
             <div className="flex items-start justify-between">
               <div>

@@ -305,7 +305,7 @@ export default function ContactsPage() {
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="neu-card safe-bottom max-h-[80vh] w-full space-y-3 overflow-y-auto rounded-t-3xl p-5"
+            className="neu-card neu-sheet-enter safe-bottom max-h-[80vh] w-full space-y-3 overflow-y-auto rounded-t-3xl p-5"
           >
             <div className="flex items-start justify-between">
               <div>
