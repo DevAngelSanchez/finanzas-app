@@ -5,8 +5,8 @@
   --neu-bg: #e6ebf2;
   --neu-surface: #e6ebf2;
   --neu-shadow-dark: #c5ccd8;
-  --neu-shadow-light: #ffffff;
-  --neu-border: rgba(255, 255, 255, 0.55);
+  --neu-shadow-light: #f4f7fb;
+  --neu-border: rgba(255, 255, 255, 0.45);
   --neu-divider: rgba(148, 163, 184, 0.25);
   --neu-text: #1e293b;
   --neu-text-muted: #5b677a;
@@ -19,8 +19,8 @@
   --neu-bg: #21252c;
   --neu-surface: #21252c;
   --neu-shadow-dark: #15181d;
-  --neu-shadow-light: #2d323b;
-  --neu-border: rgba(255, 255, 255, 0.045);
+  --neu-shadow-light: #2a2f38;
+  --neu-border: rgba(255, 255, 255, 0.04);
   --neu-divider: rgba(255, 255, 255, 0.07);
   --neu-text: #edf2f7;
   --neu-text-muted: #8f9bb0;
@@ -81,8 +81,8 @@
   background-color: var(--neu-surface);
   border: 1px solid var(--neu-border);
   box-shadow:
-    7px 7px 14px var(--neu-shadow-dark),
-    -7px -7px 14px var(--neu-shadow-light);
+    6px 6px 13px var(--neu-shadow-dark),
+    -4px -4px 10px var(--neu-shadow-light);
   transition: box-shadow 0.24s var(--neu-ease), transform 0.22s var(--neu-ease);
 }
 
@@ -91,7 +91,7 @@
   border: 1px solid var(--neu-border);
   box-shadow:
     4px 4px 9px var(--neu-shadow-dark),
-    -4px -4px 9px var(--neu-shadow-light);
+    -3px -3px 7px var(--neu-shadow-light);
   transition: box-shadow 0.24s var(--neu-ease), transform 0.22s var(--neu-ease);
 }
 

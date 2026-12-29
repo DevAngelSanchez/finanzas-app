@@ -2,6 +2,7 @@ import { useEffect, useState, type FormEvent } from 'react';
 import { ChevronDown, ChevronUp } from 'lucide-react';
 import { apiRequest } from '../lib/api';
 import { estimateConversion, formatMoney } from '../lib/currency';
+import { parseDecimal, sanitizeDecimalInput } from '../lib/number';
 import type {
   Account,
   Category,
@@ -58,11 +59,14 @@ export default function QuickTransactionForm({
     type === 'INCOME' ? c.type === 'INCOME' : c.type === 'EXPENSE',
   );
 
+  const numericAmount = parseDecimal(amount);
+  const numericManualRate = manualRate ? parseDecimal(manualRate) : undefined;
+
   const preview = estimateConversion(
-    Number(amount),
+    numericAmount,
     currency,
     rates,
-    manualRate ? Number(manualRate) : undefined,
+    numericManualRate && Number.isFinite(numericManualRate) ? numericManualRate : undefined,
   );
 
   const selectedAccount = accounts.find((a) => a.id === accountId);
@@ -79,20 +83,31 @@ export default function QuickTransactionForm({
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
     setError(null);
+    const parsedAmount = parseDecimal(amount);
+    if (!Number.isFinite(parsedAmount) || parsedAmount <= 0) {
+      setError('Ingresa un monto válido mayor a 0.');
+      return;
+    }
+    const parsedManualRate = manualRate ? parseDecimal(manualRate) : undefined;
+    if (manualRate && (!Number.isFinite(parsedManualRate) || (parsedManualRate ?? 0) <= 0)) {
+      setError('La tasa manual debe ser un número positivo.');
+      return;
+    }
+
     setSaving(true);
     try {
       await apiRequest('/transactions', {
         method: 'POST',
         body: JSON.stringify({
           type,
-          originalAmount: Number(amount),
+          originalAmount: parsedAmount,
           originalCurrency: currency,
           transactionDate: `${transactionDate}T12:00:00.000Z`,
           description: description.trim() || undefined,
           accountId: accountId || undefined,
           categoryId: categoryId || undefined,
           contactId: contactId || undefined,
-          manualRate: manualRate ? Number(manualRate) : undefined,
+          manualRate: parsedManualRate,
         }),
       });
       setAmount('');
@@ -157,15 +172,13 @@ export default function QuickTransactionForm({
                     : 'USDT'}
             </span>
             <input
-              type="number"
+              type="text"
               inputMode="decimal"
-              step="0.01"
-              min="0.01"
               required
               autoFocus={autoFocusAmount}
               value={amount}
-              onChange={(e) => setAmount(e.target.value)}
-              placeholder="0.00"
+              onChange={(e) => setAmount(sanitizeDecimalInput(e.target.value))}
+              placeholder="0,00"
               aria-label="Monto del movimiento"
               className="tabular-nums w-40 bg-transparent text-center text-3xl font-bold text-slate-900 outline-none placeholder:text-slate-400 dark:text-white"
             />
@@ -306,12 +319,10 @@ export default function QuickTransactionForm({
             <div>
               <label className="mb-1 block text-[11px] text-slate-500">Tasa manual (opcional)</label>
               <input
-                type="number"
+                type="text"
                 inputMode="decimal"
-                step="0.0001"
-                min="0.0001"
                 value={manualRate}
-                onChange={(e) => setManualRate(e.target.value)}
+                onChange={(e) => setManualRate(sanitizeDecimalInput(e.target.value))}
                 placeholder="Usar BCV automática"
                 className="neu-input h-10 w-full rounded-xl px-3 text-sm"
               />

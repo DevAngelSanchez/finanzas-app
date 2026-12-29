@@ -91,6 +91,8 @@ export interface Transaction {
 }
 
 export interface TransactionsSummary {
+  initialBalanceUsd?: number;
+  initialBalanceVes?: number;
   totalIncomeUsd: number;
   totalExpenseUsd: number;
   netUsd: number;

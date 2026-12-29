@@ -2,6 +2,7 @@ import { useEffect, useState, type FormEvent } from 'react';
 import { Plus, RefreshCw } from 'lucide-react';
 import MobileSheet from '../components/MobileSheet';
 import { apiRequest } from '../lib/api';
+import { parseDecimal, sanitizeDecimalInput } from '../lib/number';
 import type { Currency, ExchangeRate, RateSource } from '../types';
 
 export default function RatesPage() {
@@ -46,13 +47,18 @@ export default function RatesPage() {
   const handleManual = async (e: FormEvent) => {
     e.preventDefault();
     setMessage(null);
+    const parsedRate = parseDecimal(rate);
+    if (!Number.isFinite(parsedRate) || parsedRate <= 0) {
+      setMessage('Ingresa una tasa válida mayor a 0.');
+      return;
+    }
     await apiRequest('/exchange-rates', {
       method: 'POST',
       body: JSON.stringify({
         rateDate,
         baseCurrency,
         targetCurrency: 'VES',
-        rate: Number(rate),
+        rate: parsedRate,
         source,
       }),
     });
@@ -133,14 +139,12 @@ export default function RatesPage() {
           <option value="USDT_REF">Ref. USDT</option>
         </select>
         <input
-          type="number"
+          type="text"
           inputMode="decimal"
-          step="0.0001"
-          min="0.0001"
           required
           value={rate}
-          onChange={(e) => setRate(e.target.value)}
-          placeholder="Tasa en Bs."
+          onChange={(e) => setRate(sanitizeDecimalInput(e.target.value))}
+          placeholder="Tasa en Bs. (ej. 36,50)"
           className="neu-input h-10 rounded-xl px-3 text-sm"
         />
         <button
@@ -189,14 +193,12 @@ export default function RatesPage() {
             </select>
           </div>
           <input
-            type="number"
+            type="text"
             inputMode="decimal"
-            step="0.0001"
-            min="0.0001"
             required
             value={rate}
-            onChange={(e) => setRate(e.target.value)}
-            placeholder="Tasa en Bs."
+            onChange={(e) => setRate(sanitizeDecimalInput(e.target.value))}
+            placeholder="Tasa en Bs. (ej. 36,50)"
             className="neu-input h-11 w-full rounded-xl px-3.5 text-base"
           />
           <button

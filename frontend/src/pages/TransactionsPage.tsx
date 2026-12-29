@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { Download, Eye, Plus, Search, SlidersHorizontal, Trash2, X } from 'lucide-react';
+import { Download, Eye, Plus, Search, SlidersHorizontal, Trash2, Wallet, X } from 'lucide-react';
 import MobileSheet from '../components/MobileSheet';
 import QuickTransactionForm from '../components/QuickTransactionForm';
 import { API_URL, apiRequest, getStoredToken } from '../lib/api';
@@ -582,6 +582,25 @@ export default function TransactionsPage() {
               </button>
             </div>
 
+            <div className="flex flex-wrap items-center gap-2 text-xs">
+              <span className="neu-card-sm inline-flex items-center gap-1.5 rounded-full px-3 py-1 font-semibold text-slate-700 dark:text-slate-200">
+                <Wallet className="h-3.5 w-3.5 text-slate-500" />
+                {selectedTx.account
+                  ? `${selectedTx.type === 'INCOME' ? 'En' : 'De'} ${selectedTx.account.name}`
+                  : 'Sin cuenta enlazada'}
+              </span>
+              {selectedTx.category && (
+                <span className="neu-inset-sm rounded-full px-2.5 py-1 font-medium text-slate-600 dark:text-slate-300">
+                  {selectedTx.category.name}
+                </span>
+              )}
+              {selectedTx.contact && (
+                <span className="neu-inset-sm rounded-full px-2.5 py-1 font-medium text-slate-600 dark:text-slate-300">
+                  {selectedTx.contact.name}
+                </span>
+              )}
+            </div>
+
             <div className="neu-inset tabular-nums grid grid-cols-2 gap-3 rounded-2xl p-3.5 text-xs">
               <div>
                 <p className="text-slate-500">Anclado USD</p>
@@ -674,6 +693,20 @@ export default function TransactionsPage() {
       >
         {selectedTx && (
           <div className="space-y-4">
+            <div className="flex flex-wrap items-center gap-2 text-xs">
+              <span className="neu-card-sm inline-flex items-center gap-1.5 rounded-full px-3 py-1 font-semibold text-slate-700 dark:text-slate-200">
+                <Wallet className="h-3.5 w-3.5 text-slate-500" />
+                {selectedTx.account
+                  ? `${selectedTx.type === 'INCOME' ? 'En' : 'De'} ${selectedTx.account.name}`
+                  : 'Sin cuenta enlazada'}
+              </span>
+              {selectedTx.category && (
+                <span className="neu-inset-sm rounded-full px-2.5 py-1 font-medium text-slate-600 dark:text-slate-300">
+                  {selectedTx.category.name}
+                </span>
+              )}
+            </div>
+
             <div className="neu-inset tabular-nums grid grid-cols-2 gap-3 rounded-2xl p-3.5 text-xs">
               <div>
                 <p className="text-slate-500">Anclado USD</p>

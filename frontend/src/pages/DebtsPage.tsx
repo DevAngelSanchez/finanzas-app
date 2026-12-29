@@ -1,13 +1,14 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { CalendarClock, Check, Plus, Trash2, X } from 'lucide-react';
 import MobileSheet from '../components/MobileSheet';
+import QuickDebtForm from '../components/QuickDebtForm';
 import { apiRequest } from '../lib/api';
 import { formatMoney } from '../lib/currency';
+import { parseDecimal, sanitizeDecimalInput } from '../lib/number';
 import type {
   Account,
   Contact,
   Currency,
-  DebtDirection,
   DebtsResponse,
   ScheduleItem,
 } from '../types';
@@ -21,17 +22,7 @@ export default function DebtsPage() {
   const [activeTab, setActiveTab] = useState<'list' | 'schedule'>('list');
   const [filterDirection, setFilterDirection] = useState<string>('');
   const [mobileCreateOpen, setMobileCreateOpen] = useState(false);
-
-  const [direction, setDirection] = useState<DebtDirection>('I_OWE');
-  const [contactId, setContactId] = useState('');
-  const [principalAmount, setPrincipalAmount] = useState('');
-  const [currency, setCurrency] = useState<Currency>('USD');
-  const [startDate, setStartDate] = useState(() => new Date().toISOString().slice(0, 10));
-  const [dueDate, setDueDate] = useState('');
-  const [installmentsCount, setInstallmentsCount] = useState('1');
-  const [frequency, setFrequency] = useState<'WEEKLY' | 'BIWEEKLY' | 'MONTHLY'>('MONTHLY');
-  const [notes, setNotes] = useState('');
-  const [saving, setSaving] = useState(false);
+  const [showDesktopForm, setShowDesktopForm] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const [payingTarget, setPayingTarget] = useState<{
@@ -65,37 +56,6 @@ export default function DebtsPage() {
     void loadAll();
   }, [loadAll]);
 
-  const handleCreate = async (e: FormEvent) => {
-    e.preventDefault();
-    setError(null);
-    setSaving(true);
-    try {
-      await apiRequest('/debts', {
-        method: 'POST',
-        body: JSON.stringify({
-          contactId,
-          direction,
-          principalAmount: Number(principalAmount),
-          currency,
-          startDate,
-          dueDate: dueDate || undefined,
-          installmentsCount: Number(installmentsCount) || 1,
-          frequency,
-          notes: notes || undefined,
-        }),
-      });
-      setPrincipalAmount('');
-      setNotes('');
-      setInstallmentsCount('1');
-      setMobileCreateOpen(false);
-      await loadAll();
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'No se pudo registrar el préstamo/deuda.');
-    } finally {
-      setSaving(false);
-    }
-  };
-
   const openPayForm = (
     debtId: string,
     installmentId: string,
@@ -110,6 +70,12 @@ export default function DebtsPage() {
   const handleConfirmPay = async (e: FormEvent) => {
     e.preventDefault();
     if (!payingTarget) return;
+    const parsed = parseDecimal(payAmount);
+    if (!Number.isFinite(parsed) || parsed <= 0) {
+      setError('Ingresa un monto de pago válido.');
+      return;
+    }
+
     setPaying(true);
     setError(null);
     try {
@@ -118,7 +84,7 @@ export default function DebtsPage() {
         {
           method: 'POST',
           body: JSON.stringify({
-            amount: Number(payAmount),
+            amount: parsed,
             accountId: payAccountId || undefined,
             createTransaction: true,
           }),
@@ -150,7 +116,7 @@ export default function DebtsPage() {
             Préstamos, Deudas y Agenda
           </h1>
           <p className="text-sm text-slate-500 dark:text-slate-400">
-            Controla lo que debes y lo que te deben con cuotas agendadas y abonos vinculados a tu historial.
+            Controla lo que debes y lo que te deben con cuotas agendadas y abonos vinculados.
           </p>
         </div>
 
@@ -185,6 +151,15 @@ export default function DebtsPage() {
           >
             <Plus className="h-4 w-4" />
             Nueva
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setShowDesktopForm((v) => !v)}
+            className="neu-btn-primary hidden h-10 shrink-0 items-center gap-1.5 rounded-xl px-4 text-sm font-semibold md:inline-flex"
+          >
+            {showDesktopForm ? <X className="h-4 w-4" /> : <Plus className="h-4 w-4" />}
+            {showDesktopForm ? 'Ocultar formulario' : 'Nueva deuda / préstamo'}
           </button>
         </div>
       </div>
@@ -223,6 +198,36 @@ export default function DebtsPage() {
         </div>
       )}
 
+      {/* Desktop Simplified Form */}
+      {showDesktopForm && (
+        <div className="neu-card hidden rounded-3xl p-5 md:block">
+          <QuickDebtForm
+            contacts={contacts}
+            onSuccess={async () => {
+              setShowDesktopForm(false);
+              await loadAll();
+            }}
+          />
+        </div>
+      )}
+
+      {/* Mobile Bottom Sheet Create Debt Form */}
+      <MobileSheet
+        open={mobileCreateOpen}
+        title="Nuevo préstamo o deuda"
+        subtitle="Rápido en 2 pasos con cuotas automáticas"
+        onClose={() => setMobileCreateOpen(false)}
+      >
+        <QuickDebtForm
+          contacts={contacts}
+          autoFocusAmount
+          onSuccess={async () => {
+            setMobileCreateOpen(false);
+            await loadAll();
+          }}
+        />
+      </MobileSheet>
+
       {/* Payment Modal */}
       {payingTarget && (
         <div
@@ -255,13 +260,11 @@ export default function DebtsPage() {
                 Monto ({payingTarget.currency})
               </label>
               <input
-                type="number"
+                type="text"
                 inputMode="decimal"
-                step="0.01"
-                min="0.01"
                 required
                 value={payAmount}
-                onChange={(e) => setPayAmount(e.target.value)}
+                onChange={(e) => setPayAmount(sanitizeDecimalInput(e.target.value))}
                 className="neu-input h-11 w-full rounded-xl px-3.5 text-base font-semibold"
               />
             </div>
@@ -293,245 +296,6 @@ export default function DebtsPage() {
           </form>
         </div>
       )}
-
-      {/* Desktop Create Debt Form */}
-      <form
-        onSubmit={handleCreate}
-        className="neu-card hidden gap-3 rounded-3xl p-5 md:grid lg:grid-cols-4 xl:grid-cols-6"
-      >
-        <select
-          value={direction}
-          onChange={(e) => setDirection(e.target.value as DebtDirection)}
-          className="neu-input h-10 rounded-xl px-3 text-sm"
-        >
-          <option value="I_OWE">Debo dinero</option>
-          <option value="OWED_TO_ME">Me deben dinero</option>
-        </select>
-
-        <select
-          required
-          value={contactId}
-          onChange={(e) => setContactId(e.target.value)}
-          className="neu-input h-10 rounded-xl px-3 text-sm"
-        >
-          <option value="">Seleccionar contacto...</option>
-          {contacts.map((c) => (
-            <option key={c.id} value={c.id}>
-              {c.name}
-            </option>
-          ))}
-        </select>
-
-        <input
-          type="number"
-          inputMode="decimal"
-          step="0.01"
-          min="0.01"
-          required
-          value={principalAmount}
-          onChange={(e) => setPrincipalAmount(e.target.value)}
-          placeholder="Monto total"
-          className="neu-input h-10 rounded-xl px-3 text-sm"
-        />
-
-        <select
-          value={currency}
-          onChange={(e) => setCurrency(e.target.value as Currency)}
-          className="neu-input h-10 rounded-xl px-3 text-sm"
-        >
-          <option value="USD">USD ($)</option>
-          <option value="VES">VES (Bs.)</option>
-          <option value="USDT">USDT</option>
-          <option value="EUR">EUR (€)</option>
-        </select>
-
-        <input
-          type="date"
-          required
-          value={startDate}
-          onChange={(e) => setStartDate(e.target.value)}
-          className="neu-input h-10 rounded-xl px-3 text-sm"
-        />
-
-        <input
-          type="date"
-          value={dueDate}
-          onChange={(e) => setDueDate(e.target.value)}
-          className="neu-input h-10 rounded-xl px-3 text-sm"
-        />
-
-        <input
-          type="number"
-          inputMode="numeric"
-          min="1"
-          max="60"
-          value={installmentsCount}
-          onChange={(e) => setInstallmentsCount(e.target.value)}
-          placeholder="Cuotas"
-          className="neu-input h-10 rounded-xl px-3 text-sm"
-        />
-
-        <select
-          value={frequency}
-          onChange={(e) => setFrequency(e.target.value as 'WEEKLY' | 'BIWEEKLY' | 'MONTHLY')}
-          className="neu-input h-10 rounded-xl px-3 text-sm"
-        >
-          <option value="MONTHLY">Mensual</option>
-          <option value="BIWEEKLY">Quincenal</option>
-          <option value="WEEKLY">Semanal</option>
-        </select>
-
-        <input
-          type="text"
-          value={notes}
-          onChange={(e) => setNotes(e.target.value)}
-          placeholder="Concepto / nota (opcional)"
-          className="neu-input h-10 rounded-xl px-3 text-sm lg:col-span-2 xl:col-span-3"
-        />
-
-        <button
-          type="submit"
-          disabled={saving}
-          className="neu-btn-primary inline-flex h-10 items-center justify-center gap-1.5 rounded-xl px-4 text-sm font-semibold disabled:opacity-60"
-        >
-          <Plus className="h-4 w-4" />
-          {saving ? 'Guardando...' : 'Agendar'}
-        </button>
-      </form>
-
-      {/* Mobile Bottom Sheet Create Debt Form */}
-      <MobileSheet
-        open={mobileCreateOpen}
-        title="Nuevo préstamo o deuda"
-        subtitle="Programa cuotas o fecha única de pago"
-        onClose={() => setMobileCreateOpen(false)}
-      >
-        <form onSubmit={handleCreate} className="space-y-3.5">
-          <div className="neu-inset grid grid-cols-2 rounded-2xl p-1 text-sm">
-            <button
-              type="button"
-              onClick={() => setDirection('I_OWE')}
-              className={`rounded-xl py-2 font-semibold ${
-                direction === 'I_OWE'
-                  ? 'neu-card-sm text-slate-900 dark:text-white'
-                  : 'text-slate-500'
-              }`}
-            >
-              Debo dinero
-            </button>
-            <button
-              type="button"
-              onClick={() => setDirection('OWED_TO_ME')}
-              className={`rounded-xl py-2 font-semibold ${
-                direction === 'OWED_TO_ME'
-                  ? 'neu-card-sm text-slate-900 dark:text-white'
-                  : 'text-slate-500'
-              }`}
-            >
-              Me deben
-            </button>
-          </div>
-
-          <select
-            required
-            value={contactId}
-            onChange={(e) => setContactId(e.target.value)}
-            className="neu-input h-11 w-full rounded-xl px-3 text-sm"
-          >
-            <option value="">Seleccionar contacto...</option>
-            {contacts.map((c) => (
-              <option key={c.id} value={c.id}>
-                {c.name}
-              </option>
-            ))}
-          </select>
-
-          <div className="grid grid-cols-2 gap-2.5">
-            <input
-              type="number"
-              inputMode="decimal"
-              step="0.01"
-              min="0.01"
-              required
-              value={principalAmount}
-              onChange={(e) => setPrincipalAmount(e.target.value)}
-              placeholder="Monto total"
-              className="neu-input h-11 rounded-xl px-3.5 text-base font-semibold"
-            />
-            <select
-              value={currency}
-              onChange={(e) => setCurrency(e.target.value as Currency)}
-              className="neu-input h-11 rounded-xl px-3 text-sm"
-            >
-              <option value="USD">USD ($)</option>
-              <option value="VES">VES (Bs.)</option>
-              <option value="USDT">USDT</option>
-              <option value="EUR">EUR (€)</option>
-            </select>
-          </div>
-
-          <div className="grid grid-cols-2 gap-2.5">
-            <div>
-              <label className="mb-1 block text-[11px] text-slate-500">Inicio</label>
-              <input
-                type="date"
-                required
-                value={startDate}
-                onChange={(e) => setStartDate(e.target.value)}
-                className="neu-input h-11 w-full rounded-xl px-3 text-sm"
-              />
-            </div>
-            <div>
-              <label className="mb-1 block text-[11px] text-slate-500">Vencimiento</label>
-              <input
-                type="date"
-                value={dueDate}
-                onChange={(e) => setDueDate(e.target.value)}
-                className="neu-input h-11 w-full rounded-xl px-3 text-sm"
-              />
-            </div>
-          </div>
-
-          <div className="grid grid-cols-2 gap-2.5">
-            <input
-              type="number"
-              inputMode="numeric"
-              min="1"
-              max="60"
-              value={installmentsCount}
-              onChange={(e) => setInstallmentsCount(e.target.value)}
-              placeholder="Cuotas"
-              className="neu-input h-11 rounded-xl px-3.5 text-base"
-            />
-            <select
-              value={frequency}
-              onChange={(e) => setFrequency(e.target.value as 'WEEKLY' | 'BIWEEKLY' | 'MONTHLY')}
-              className="neu-input h-11 rounded-xl px-3 text-sm"
-            >
-              <option value="MONTHLY">Mensual</option>
-              <option value="BIWEEKLY">Quincenal</option>
-              <option value="WEEKLY">Semanal</option>
-            </select>
-          </div>
-
-          <input
-            type="text"
-            value={notes}
-            onChange={(e) => setNotes(e.target.value)}
-            placeholder="Concepto / nota (opcional)"
-            className="neu-input h-11 w-full rounded-xl px-3.5 text-base"
-          />
-
-          <button
-            type="submit"
-            disabled={saving}
-            className="neu-btn-primary flex min-h-[48px] w-full items-center justify-center gap-1.5 rounded-2xl text-sm font-semibold disabled:opacity-60"
-          >
-            <Plus className="h-4 w-4" />
-            {saving ? 'Guardando...' : 'Agendar préstamo / deuda'}
-          </button>
-        </form>
-      </MobileSheet>
 
       {activeTab === 'list' ? (
         <div className="space-y-4">
@@ -652,7 +416,6 @@ export default function DebtsPage() {
         </div>
       ) : (
         <>
-          {/* Mobile Agenda Cards */}
           <div className="space-y-3 md:hidden">
             {schedule.length === 0 ? (
               <div className="neu-inset rounded-2xl p-8 text-center text-xs text-slate-500">
@@ -705,7 +468,6 @@ export default function DebtsPage() {
             )}
           </div>
 
-          {/* Desktop Agenda Table */}
           <div className="neu-card hidden overflow-x-auto rounded-3xl p-2 md:block">
             <table className="w-full text-left text-sm">
               <thead className="border-b neu-divider text-xs uppercase text-slate-500">

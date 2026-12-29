@@ -2,6 +2,7 @@ import { useEffect, useState, type FormEvent } from 'react';
 import { Plus, Trash2 } from 'lucide-react';
 import MobileSheet from '../components/MobileSheet';
 import { apiRequest } from '../lib/api';
+import { parseDecimal, sanitizeDecimalInput } from '../lib/number';
 import type { Account, AccountType, Currency } from '../types';
 
 const typeLabels: Record<AccountType, string> = {
@@ -41,7 +42,7 @@ export default function AccountsPage() {
           name,
           type,
           currency,
-          initialBalance: Number(initialBalance) || 0,
+          initialBalance: parseDecimal(initialBalance) || 0,
         }),
       });
       setName('');
@@ -122,12 +123,11 @@ export default function AccountsPage() {
         </select>
 
         <input
-          type="number"
+          type="text"
           inputMode="decimal"
-          step="0.01"
           value={initialBalance}
-          onChange={(e) => setInitialBalance(e.target.value)}
-          placeholder="Saldo inicial"
+          onChange={(e) => setInitialBalance(sanitizeDecimalInput(e.target.value))}
+          placeholder="Saldo inicial (ej. 100,50)"
           className="neu-input h-10 rounded-xl px-3 text-sm"
         />
 
@@ -188,12 +188,11 @@ export default function AccountsPage() {
           </div>
 
           <input
-            type="number"
+            type="text"
             inputMode="decimal"
-            step="0.01"
             value={initialBalance}
-            onChange={(e) => setInitialBalance(e.target.value)}
-            placeholder="Saldo inicial"
+            onChange={(e) => setInitialBalance(sanitizeDecimalInput(e.target.value))}
+            placeholder="Saldo inicial (ej. 100,50)"
             className="neu-input h-11 w-full rounded-xl px-3.5 text-base"
           />
 

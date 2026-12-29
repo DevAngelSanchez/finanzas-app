@@ -7,6 +7,9 @@ import { TransactionsService } from './transactions.service';
 describe('TransactionsService', () => {
   let service: TransactionsService;
   let prisma: {
+    account: {
+      findMany: jest.Mock;
+    };
     transaction: {
       create: jest.Mock;
       findMany: jest.Mock;
@@ -16,10 +19,13 @@ describe('TransactionsService', () => {
       delete: jest.Mock;
     };
   };
-  let exchangeRatesService: { getRateForDate: jest.Mock };
+  let exchangeRatesService: { getRateForDate: jest.Mock; getLatestRates: jest.Mock };
 
   beforeEach(() => {
     prisma = {
+      account: {
+        findMany: jest.fn().mockResolvedValue([]),
+      },
       transaction: {
         create: jest.fn(),
         findMany: jest.fn(),
@@ -31,6 +37,11 @@ describe('TransactionsService', () => {
     };
     exchangeRatesService = {
       getRateForDate: jest.fn(),
+      getLatestRates: jest.fn().mockResolvedValue({
+        bcvUsd: { rate: 50 },
+        bcvEur: { rate: 55 },
+        usdtRef: { rate: 55 },
+      }),
     };
     service = new TransactionsService(
       prisma as unknown as PrismaService,
@@ -134,17 +145,24 @@ describe('TransactionsService', () => {
       { type: TransactionType.EXPENSE, _sum: { amountUsd: '10.00', amountVes: '500.00' } },
     ]);
 
+    prisma.account.findMany.mockResolvedValue([
+      { currency: Currency.USD, initialBalance: '25.00' },
+      { currency: Currency.VES, initialBalance: '250.00' },
+    ]);
+
     const res = await service.findAll('u-1');
 
     expect(res.total).toBe(1);
     expect(res.data[0].amountUsd).toBe(10);
     expect(res.summary).toEqual({
+      initialBalanceUsd: 30,
+      initialBalanceVes: 1500,
       totalIncomeUsd: 100,
       totalExpenseUsd: 10,
-      netUsd: 90,
+      netUsd: 120,
       totalIncomeVes: 5000,
       totalExpenseVes: 500,
-      netVes: 4500,
+      netVes: 6000,
     });
   });
 

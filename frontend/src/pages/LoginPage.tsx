@@ -4,7 +4,7 @@ import { useAuth } from '../context/AuthContext';
 import { API_URL, apiRequest } from '../lib/api';
 
 export default function LoginPage() {
-  const { login, register } = useAuth();
+  const { login, register, sessionExpiredNotice, clearSessionNotice } = useAuth();
   const [mode, setMode] = useState<'login' | 'register'>('login');
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
@@ -22,6 +22,7 @@ export default function LoginPage() {
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
     setError(null);
+    clearSessionNotice();
     setSubmitting(true);
     try {
       if (mode === 'login') {
@@ -83,6 +84,12 @@ export default function LoginPage() {
             Crear cuenta
           </button>
         </div>
+
+        {sessionExpiredNotice && (
+          <div className="neu-inset-sm mb-4 rounded-xl px-4 py-2.5 text-xs font-medium text-amber-700 dark:text-amber-400">
+            {sessionExpiredNotice}
+          </div>
+        )}
 
         <form onSubmit={handleSubmit} className="space-y-4">
           {mode === 'register' && (

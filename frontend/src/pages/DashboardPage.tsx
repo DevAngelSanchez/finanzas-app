@@ -1,33 +1,53 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowRight, Camera, Plus, RefreshCw } from 'lucide-react';
+import { ArrowRight, Camera, Plus, RefreshCw, X } from 'lucide-react';
+import MobileSheet from '../components/MobileSheet';
+import QuickTransactionForm from '../components/QuickTransactionForm';
+import { useAuth } from '../context/AuthContext';
 import { apiRequest } from '../lib/api';
 import { formatMoney } from '../lib/currency';
 import type {
   Account,
   AnalyticsResponse,
+  Category,
+  Contact,
   LatestRates,
   ScheduleItem,
   TransactionsResponse,
 } from '../types';
 
+function getTimeGreeting(): string {
+  const hour = new Date().getHours();
+  if (hour < 12) return 'Buenos días';
+  if (hour < 19) return 'Buenas tardes';
+  return 'Buenas noches';
+}
+
 export default function DashboardPage() {
+  const { user } = useAuth();
   const [accounts, setAccounts] = useState<Account[]>([]);
+  const [categories, setCategories] = useState<Category[]>([]);
+  const [contacts, setContacts] = useState<Contact[]>([]);
   const [txData, setTxData] = useState<TransactionsResponse | null>(null);
   const [analytics, setAnalytics] = useState<AnalyticsResponse | null>(null);
   const [schedule, setSchedule] = useState<ScheduleItem[]>([]);
   const [rates, setRates] = useState<LatestRates | null>(null);
   const [syncing, setSyncing] = useState(false);
+  const [newTxOpen, setNewTxOpen] = useState(false);
 
   const loadData = async () => {
-    const [acc, txs, an, sch, r] = await Promise.all([
+    const [acc, cat, con, txs, an, sch, r] = await Promise.all([
       apiRequest<Account[]>('/accounts'),
+      apiRequest<Category[]>('/categories'),
+      apiRequest<Contact[]>('/contacts'),
       apiRequest<TransactionsResponse>('/transactions?limit=5'),
       apiRequest<AnalyticsResponse>('/transactions/analytics?months=6'),
       apiRequest<ScheduleItem[]>('/debts/schedule'),
       apiRequest<LatestRates>('/exchange-rates/latest'),
     ]);
     setAccounts(acc);
+    setCategories(cat);
+    setContacts(con);
     setTxData(txs);
     setAnalytics(an);
     setSchedule(sch.slice(0, 5));
@@ -50,6 +70,8 @@ export default function DashboardPage() {
   };
 
   const summary = txData?.summary;
+  const firstName = user?.name?.trim().split(/\s+/)[0] || '';
+  const greeting = getTimeGreeting();
   const maxMonthlyVal = Math.max(
     ...(analytics?.monthlySeries.flatMap((m) => [m.incomeUsd, m.expenseUsd]) ?? [0]),
     1,
@@ -57,8 +79,18 @@ export default function DashboardPage() {
 
   return (
     <div className="space-y-6">
-      {/* Mobile Hero Balance Card */}
+      {/* Mobile Greeting + Hero Balance Card */}
       <section className="space-y-4 md:hidden">
+        <div className="px-1">
+          <h1 className="text-lg font-bold tracking-tight text-slate-800 dark:text-white">
+            {greeting}
+            {firstName ? `, ${firstName}` : ''}
+          </h1>
+          <p className="text-xs text-slate-500 dark:text-slate-400">
+            Resumen consolidado de tus finanzas
+          </p>
+        </div>
+
         <div className="neu-card rounded-3xl p-5">
           <div className="flex items-center justify-between">
             <p className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
@@ -105,13 +137,14 @@ export default function DashboardPage() {
             <Camera className="h-4 w-4" />
             Escanear Recibo
           </Link>
-          <Link
-            to="/transactions?new=1"
+          <button
+            type="button"
+            onClick={() => setNewTxOpen(true)}
             className="neu-btn flex min-h-[50px] items-center justify-center gap-2 rounded-2xl px-4 text-sm font-semibold text-slate-800 dark:text-slate-100"
           >
             <Plus className="h-4 w-4" />
             Movimiento
-          </Link>
+          </button>
         </div>
       </section>
 
@@ -119,7 +152,8 @@ export default function DashboardPage() {
       <div className="hidden flex-wrap items-center justify-between gap-4 md:flex">
         <div>
           <h1 className="text-xl font-bold tracking-tight text-slate-800 dark:text-white">
-            Resumen
+            {greeting}
+            {firstName ? `, ${firstName}` : ''}
           </h1>
           <p className="text-sm text-slate-500 dark:text-slate-400">
             Balance consolidado en USD con anclaje histórico a tasas BCV.
@@ -141,12 +175,14 @@ export default function DashboardPage() {
           >
             Escanear recibo (IA)
           </Link>
-          <Link
-            to="/transactions"
+          <button
+            type="button"
+            onClick={() => setNewTxOpen(true)}
             className="neu-btn inline-flex items-center gap-2 rounded-xl px-4 py-2 text-sm font-medium text-slate-700 dark:text-slate-200"
           >
+            <Plus className="h-4 w-4" />
             Registrar movimiento
-          </Link>
+          </button>
         </div>
       </div>
 
@@ -363,29 +399,104 @@ export default function DashboardPage() {
                 Registra gastos para ver su distribución por categoría.
               </p>
             ) : (
-              analytics.expensesByCategory.slice(0, 6).map((cat) => (
-                <div key={cat.name} className="space-y-1.5">
-                  <div className="flex items-center justify-between text-xs">
-                    <span className="font-semibold text-slate-700 dark:text-slate-200">{cat.name}</span>
-                    <span className="tabular-nums text-slate-500 dark:text-slate-400">
-                      {formatMoney(cat.totalUsd, 'USD')} ({cat.percentage}%)
-                    </span>
+              analytics.expensesByCategory.slice(0, 6).map((cat) => {
+                const content = (
+                  <>
+                    <div className="flex items-center justify-between text-xs">
+                      <span className="font-semibold text-slate-700 group-hover:text-slate-900 dark:text-slate-200 dark:group-hover:text-white">
+                        {cat.name}
+                      </span>
+                      <span className="tabular-nums text-slate-500 dark:text-slate-400">
+                        {formatMoney(cat.totalUsd, 'USD')} ({cat.percentage}%)
+                      </span>
+                    </div>
+                    <div className="neu-inset-sm h-2.5 w-full overflow-hidden rounded-full p-0.5">
+                      <div
+                        className="h-full rounded-full"
+                        style={{
+                          width: `${Math.min(cat.percentage, 100)}%`,
+                          backgroundColor: cat.color || '#475569',
+                        }}
+                      />
+                    </div>
+                  </>
+                );
+
+                return cat.categoryId ? (
+                  <Link
+                    key={cat.name}
+                    to={`/categories?selected=${cat.categoryId}`}
+                    className="group block space-y-1.5 rounded-xl p-1 -m-1 transition hover:bg-slate-400/5"
+                  >
+                    {content}
+                  </Link>
+                ) : (
+                  <div key={cat.name} className="space-y-1.5">
+                    {content}
                   </div>
-                  <div className="neu-inset-sm h-2.5 w-full overflow-hidden rounded-full p-0.5">
-                    <div
-                      className="h-full rounded-full"
-                      style={{
-                        width: `${Math.min(cat.percentage, 100)}%`,
-                        backgroundColor: cat.color || '#475569',
-                      }}
-                    />
-                  </div>
-                </div>
-              ))
+                );
+              })
             )}
           </div>
         </section>
       </div>
+
+      {/* Mobile Quick Transaction Modal */}
+      <MobileSheet
+        open={newTxOpen}
+        title="Registrar movimiento"
+        onClose={() => setNewTxOpen(false)}
+      >
+        <QuickTransactionForm
+          accounts={accounts}
+          categories={categories}
+          contacts={contacts}
+          rates={rates}
+          autoFocusAmount
+          onSuccess={async () => {
+            setNewTxOpen(false);
+            await loadData();
+          }}
+        />
+      </MobileSheet>
+
+      {/* Desktop Quick Transaction Modal */}
+      {newTxOpen && (
+        <div
+          className="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/45 p-4 backdrop-blur-[2px] md:flex"
+          onClick={() => setNewTxOpen(false)}
+        >
+          <div
+            className="neu-card neu-modal-enter max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-3xl p-6"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="mb-4 flex items-center justify-between border-b neu-divider pb-3">
+              <h2 className="text-base font-bold text-slate-800 dark:text-white">
+                Registrar movimiento
+              </h2>
+              <button
+                type="button"
+                onClick={() => setNewTxOpen(false)}
+                aria-label="Cerrar"
+                className="neu-btn rounded-full p-1.5 text-slate-500"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+            <QuickTransactionForm
+              accounts={accounts}
+              categories={categories}
+              contacts={contacts}
+              rates={rates}
+              autoFocusAmount
+              onSuccess={async () => {
+                setNewTxOpen(false);
+                await loadData();
+              }}
+            />
+          </div>
+        </div>
+      )}
     </div>
   );
 }

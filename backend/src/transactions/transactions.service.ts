@@ -107,7 +107,7 @@ export class TransactionsService {
         : {}),
     };
 
-    const [rows, total, grouped] = await Promise.all([
+    const [rows, total, grouped, activeAccounts, latestRates] = await Promise.all([
       this.prisma.transaction.findMany({
         where,
         include: {
@@ -129,6 +129,18 @@ export class TransactionsService {
           amountVes: true,
         },
       }),
+      this.prisma.account.findMany({
+        where: {
+          userId,
+          isActive: true,
+          ...(filters.accountId ? { id: filters.accountId } : {}),
+        },
+        select: {
+          currency: true,
+          initialBalance: true,
+        },
+      }),
+      this.exchangeRatesService.getLatestRates(),
     ]);
 
     let totalIncomeUsd = 0;
@@ -146,18 +158,47 @@ export class TransactionsService {
       }
     }
 
+    const bcvUsd = latestRates?.bcvUsd?.rate ?? 0;
+    const bcvEur = latestRates?.bcvEur?.rate ?? 0;
+    const usdtRef = latestRates?.usdtRef?.rate ?? bcvUsd;
+
+    let initialBalanceUsd = 0;
+    let initialBalanceVes = 0;
+
+    for (const acc of activeAccounts) {
+      const bal = Number(acc.initialBalance ?? 0);
+      if (bal === 0) continue;
+
+      if (acc.currency === Currency.USD) {
+        initialBalanceUsd += bal;
+        initialBalanceVes += bcvUsd > 0 ? bal * bcvUsd : 0;
+      } else if (acc.currency === Currency.USDT) {
+        initialBalanceUsd += bal;
+        initialBalanceVes += usdtRef > 0 ? bal * usdtRef : 0;
+      } else if (acc.currency === Currency.VES) {
+        initialBalanceVes += bal;
+        initialBalanceUsd += bcvUsd > 0 ? bal / bcvUsd : 0;
+      } else if (acc.currency === Currency.EUR) {
+        const vesVal = bcvEur > 0 ? bal * bcvEur : 0;
+        initialBalanceVes += vesVal;
+        initialBalanceUsd += bcvUsd > 0 && vesVal > 0 ? vesVal / bcvUsd : bal;
+      }
+    }
+
     return {
       data: rows.map((row) => this.serializeTransaction(row)),
       total,
       page,
       limit,
       summary: {
+        initialBalanceUsd: this.round2(initialBalanceUsd),
+        initialBalanceVes: this.round2(initialBalanceVes),
         totalIncomeUsd: this.round2(totalIncomeUsd),
         totalExpenseUsd: this.round2(totalExpenseUsd),
-        netUsd: this.round2(totalIncomeUsd - totalExpenseUsd),
+        netUsd: this.round2(initialBalanceUsd + totalIncomeUsd - totalExpenseUsd),
         totalIncomeVes: this.round2(totalIncomeVes),
         totalExpenseVes: this.round2(totalExpenseVes),
-        netVes: this.round2(totalIncomeVes - totalExpenseVes),
+        netVes: this.round2(initialBalanceVes + totalIncomeVes - totalExpenseVes),
       },
     };
   }

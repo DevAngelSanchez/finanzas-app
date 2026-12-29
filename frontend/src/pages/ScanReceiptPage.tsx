@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { Camera, Check, Image, Loader2, Trash2, Upload } from 'lucide-react';
 import { apiRequest, apiUpload } from '../lib/api';
 import { estimateConversion, formatMoney } from '../lib/currency';
+import { parseDecimal, sanitizeDecimalInput } from '../lib/number';
 import type {
   Account,
   Category,
@@ -98,6 +99,14 @@ export default function ScanReceiptPage() {
     e.preventDefault();
     if (!scanResult) return;
 
+    const parsedAmount = parseDecimal(amount);
+    if (!Number.isFinite(parsedAmount) || parsedAmount <= 0) {
+      setError('Ingresa un monto válido mayor a 0.');
+      return;
+    }
+
+    const parsedManualRate = manualRate ? parseDecimal(manualRate) : undefined;
+
     setError(null);
     setSaving(true);
     try {
@@ -105,7 +114,7 @@ export default function ScanReceiptPage() {
         method: 'POST',
         body: JSON.stringify({
           type,
-          originalAmount: Number(amount),
+          originalAmount: parsedAmount,
           originalCurrency: currency,
           transactionDate: `${transactionDate}T12:00:00.000Z`,
           description: description || undefined,
@@ -115,7 +124,8 @@ export default function ScanReceiptPage() {
           newContactName: !contactId ? newContactName || undefined : undefined,
           newContactType,
           createContactIfMissing: !contactId && createContactIfMissing,
-          manualRate: manualRate ? Number(manualRate) : undefined,
+          manualRate:
+            parsedManualRate && Number.isFinite(parsedManualRate) ? parsedManualRate : undefined,
           items,
         }),
       });
@@ -132,10 +142,10 @@ export default function ScanReceiptPage() {
   };
 
   const conversion = estimateConversion(
-    Number(amount),
+    parseDecimal(amount),
     currency,
     rates,
-    manualRate ? Number(manualRate) : undefined,
+    manualRate ? parseDecimal(manualRate) : undefined,
   );
 
   const filteredCategories = categories.filter((c) =>
@@ -317,13 +327,11 @@ export default function ScanReceiptPage() {
                 <div>
                   <label className="mb-1 block text-xs text-slate-500">Monto</label>
                   <input
-                    type="number"
+                    type="text"
                     inputMode="decimal"
-                    step="0.01"
-                    min="0.01"
                     required
                     value={amount}
-                    onChange={(e) => setAmount(e.target.value)}
+                    onChange={(e) => setAmount(sanitizeDecimalInput(e.target.value))}
                     className="neu-input h-11 w-full rounded-xl px-3.5 text-base font-semibold"
                   />
                 </div>
@@ -432,12 +440,10 @@ export default function ScanReceiptPage() {
               <div>
                 <label className="mb-1 block text-xs text-slate-500">Tasa manual (opcional)</label>
                 <input
-                  type="number"
+                  type="text"
                   inputMode="decimal"
-                  step="0.0001"
-                  min="0.0001"
                   value={manualRate}
-                  onChange={(e) => setManualRate(e.target.value)}
+                  onChange={(e) => setManualRate(sanitizeDecimalInput(e.target.value))}
                   placeholder="Dejar vacío para usar tasa BCV"
                   className="neu-input h-11 w-full rounded-xl px-3.5 text-sm"
                 />
