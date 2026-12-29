@@ -71,7 +71,7 @@ export default function Layout() {
   const isMoreRouteActive = mobileMoreItems.some((item) => item.to === location.pathname);
 
   return (
-    <div className="neu-bg min-h-screen md:flex">
+    <div className="neu-bg min-h-[100dvh] w-full max-w-full overflow-x-clip md:flex">
       {/* Desktop Neumorphic Sidebar */}
       <aside className="hidden neu-bg border-r neu-divider md:sticky md:top-0 md:flex md:h-screen md:w-64 md:shrink-0 md:flex-col">
         <div className="flex items-center gap-3 px-5 py-5">
@@ -135,9 +135,9 @@ export default function Layout() {
       </aside>
 
       {/* Main Column */}
-      <div className="flex min-h-screen min-w-0 flex-1 flex-col">
+      <div className="flex min-h-[100dvh] w-full min-w-0 flex-1 flex-col">
         {/* Mobile Top App Bar */}
-        <header className="neu-bg sticky top-0 z-30 border-b neu-divider px-4 py-3 md:hidden">
+        <header className="neu-bg sticky top-0 z-30 w-full border-b neu-divider px-4 py-3 md:hidden">
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-2.5">
               <div className="neu-card-sm flex h-9 w-9 items-center justify-center rounded-xl text-slate-800 dark:text-slate-100">
@@ -195,8 +195,8 @@ export default function Layout() {
         </header>
 
         {/* Page Content */}
-        <main className="flex w-full flex-1 flex-col px-4 pt-5 pb-24 sm:px-6 md:py-6 lg:px-8 xl:px-10">
-          <div key={location.pathname} className="neu-page-enter flex-1">
+        <main className="flex w-full min-w-0 flex-1 flex-col px-4 pt-5 pb-24 sm:px-6 md:py-6 lg:px-8 xl:px-10">
+          <div key={location.pathname} className="neu-page-enter w-full min-w-0 flex-1">
             <Outlet />
           </div>
 
@@ -284,7 +284,7 @@ export default function Layout() {
       {/* Mobile Neumorphic Bottom Tab Bar */}
       <nav
         aria-label="Navegación móvil"
-        className="neu-card safe-bottom fixed inset-x-0 bottom-0 z-40 rounded-t-3xl px-2 pt-2 md:hidden"
+        className="neu-card safe-bottom fixed inset-x-0 bottom-0 z-40 w-full rounded-t-3xl px-2 pt-2 md:hidden"
       >
         <div className="grid grid-cols-5 items-end">
           <NavLink

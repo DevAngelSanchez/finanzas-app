@@ -37,7 +37,7 @@ export default function LoginPage() {
   };
 
   return (
-    <div className="neu-bg flex min-h-screen items-center justify-center px-4 py-10">
+    <div className="neu-bg flex min-h-[100dvh] w-full items-center justify-center px-4 py-10">
       <div className="neu-card w-full max-w-md rounded-3xl p-8">
         <div className="mb-7 flex items-center gap-3.5">
           <div className="neu-card-sm flex h-12 w-12 items-center justify-center rounded-2xl text-slate-800 dark:text-slate-100">

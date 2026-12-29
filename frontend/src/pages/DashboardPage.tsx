@@ -195,7 +195,7 @@ export default function DashboardPage() {
 
       {/* Recent Activity & Upcoming Payments */}
       <div className="grid gap-6 lg:grid-cols-2">
-        <section className="neu-card rounded-3xl p-5">
+        <section className="neu-card min-w-0 rounded-3xl p-5">
           <div className="mb-3 flex items-center justify-between">
             <h2 className="text-sm font-bold text-slate-800 dark:text-white">
               Últimos movimientos
@@ -248,7 +248,7 @@ export default function DashboardPage() {
           </div>
         </section>
 
-        <section className="neu-card rounded-3xl p-5">
+        <section className="neu-card min-w-0 rounded-3xl p-5">
           <div className="mb-3 flex items-center justify-between">
             <h2 className="text-sm font-bold text-slate-800 dark:text-white">
               Próximos pagos y cobros
@@ -302,7 +302,7 @@ export default function DashboardPage() {
 
       {/* Analytics Row */}
       <div className="grid gap-6 lg:grid-cols-5">
-        <section className="neu-card rounded-3xl p-5 lg:col-span-3">
+        <section className="neu-card min-w-0 rounded-3xl p-5 lg:col-span-3">
           <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
             <div>
               <h2 className="text-sm font-bold text-slate-800 dark:text-white">
@@ -349,7 +349,7 @@ export default function DashboardPage() {
           </div>
         </section>
 
-        <section className="neu-card rounded-3xl p-5 lg:col-span-2">
+        <section className="neu-card min-w-0 rounded-3xl p-5 lg:col-span-2">
           <h2 className="text-sm font-bold text-slate-800 dark:text-white">
             Gastos por categoría
           </h2>
