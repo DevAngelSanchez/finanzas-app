@@ -1,8 +1,10 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { Download, Eye, Plus, Search, SlidersHorizontal, Trash2, Wallet, X } from 'lucide-react';
+import ConfirmModal from '../components/ConfirmModal';
 import MobileSheet from '../components/MobileSheet';
 import QuickTransactionForm from '../components/QuickTransactionForm';
+import { useToast } from '../context/ToastContext';
 import { API_URL, apiRequest, getStoredToken } from '../lib/api';
 import { buildTransactionsCsv, downloadCsv } from '../lib/csv';
 import { formatMoney } from '../lib/currency';
@@ -16,6 +18,7 @@ import type {
 } from '../types';
 
 export default function TransactionsPage() {
+  const toast = useToast();
   const [searchParams, setSearchParams] = useSearchParams();
   const [response, setResponse] = useState<TransactionsResponse | null>(null);
   const [accounts, setAccounts] = useState<Account[]>([]);
@@ -24,6 +27,7 @@ export default function TransactionsPage() {
   const [rates, setRates] = useState<LatestRates | null>(null);
 
   const [selectedTx, setSelectedTx] = useState<Transaction | null>(null);
+  const [deletingTx, setDeletingTx] = useState<Transaction | null>(null);
   const [receiptBlobUrl, setReceiptBlobUrl] = useState<string | null>(null);
 
   const [mobileNewOpen, setMobileNewOpen] = useState(() => searchParams.get('new') === '1');
@@ -112,16 +116,20 @@ export default function TransactionsPage() {
     filterTo,
   ].filter(Boolean).length;
 
-  const handleDelete = async (id: string) => {
-    await apiRequest(`/transactions/${id}`, { method: 'DELETE' });
-    if (selectedTx?.id === id) setSelectedTx(null);
+  const handleConfirmDelete = async () => {
+    if (!deletingTx) return;
+    await apiRequest(`/transactions/${deletingTx.id}`, { method: 'DELETE' });
+    if (selectedTx?.id === deletingTx.id) setSelectedTx(null);
+    setDeletingTx(null);
     await loadTransactions();
+    toast.success('Movimiento eliminado correctamente.');
   };
 
   const handleExportCsv = () => {
     if (!response?.data.length) return;
     const csv = buildTransactionsCsv(response.data);
     downloadCsv(`finanzas-movimientos-${new Date().toISOString().slice(0, 10)}.csv`, csv);
+    toast.info('Archivo CSV exportado.');
   };
 
   const clearFilters = () => {
@@ -333,7 +341,10 @@ export default function TransactionsPage() {
             categories={categories}
             contacts={contacts}
             rates={rates}
-            onSuccess={loadTransactions}
+            onSuccess={async () => {
+              await loadTransactions();
+              toast.success('Movimiento registrado con éxito.');
+            }}
           />
         </div>
       )}
@@ -549,7 +560,7 @@ export default function TransactionsPage() {
                         <button
                           onClick={(e) => {
                             e.stopPropagation();
-                            void handleDelete(tx.id);
+                            setDeletingTx(tx);
                           }}
                           title="Eliminar movimiento"
                           className="neu-btn rounded-lg p-1.5 text-slate-500 hover:text-rose-600"
@@ -676,6 +687,7 @@ export default function TransactionsPage() {
           onSuccess={async () => {
             setMobileNewOpen(false);
             await loadTransactions();
+            toast.success('Movimiento registrado con éxito.');
           }}
         />
       </MobileSheet>
@@ -757,7 +769,7 @@ export default function TransactionsPage() {
 
             <button
               type="button"
-              onClick={() => void handleDelete(selectedTx.id)}
+              onClick={() => setDeletingTx(selectedTx)}
               className="neu-btn flex min-h-[46px] w-full items-center justify-center gap-2 rounded-2xl text-sm font-semibold text-rose-600 dark:text-rose-400"
             >
               <Trash2 className="h-4 w-4" />
@@ -766,6 +778,15 @@ export default function TransactionsPage() {
           </div>
         )}
       </MobileSheet>
+
+      <ConfirmModal
+        open={Boolean(deletingTx)}
+        title="¿Eliminar movimiento?"
+        message="Esta acción eliminará el movimiento del historial y actualizará tu balance neto. No se puede deshacer."
+        confirmLabel="Sí, eliminar"
+        onConfirm={handleConfirmDelete}
+        onCancel={() => setDeletingTx(null)}
+      />
     </div>
   );
 }

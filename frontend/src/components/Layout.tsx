@@ -14,8 +14,8 @@ import {
   Tags,
   Users,
   Wallet,
-  X,
 } from 'lucide-react';
+import MobileSheet from './MobileSheet';
 import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
 import { apiRequest } from '../lib/api';
@@ -65,6 +65,7 @@ export default function Layout() {
 
   useEffect(() => {
     setMoreOpen(false);
+    window.scrollTo({ top: 0, left: 0 });
   }, [location.pathname]);
 
   const currentTitle = routeTitles[location.pathname] ?? 'Finanzas';
@@ -221,65 +222,39 @@ export default function Layout() {
       </div>
 
       {/* Mobile "Más" Bottom Sheet */}
-      {moreOpen && (
-        <div
-          className="fixed inset-0 z-50 flex items-end bg-black/45 backdrop-blur-[2px] md:hidden"
-          onClick={() => setMoreOpen(false)}
-        >
-          <div
-            className="neu-card neu-sheet-enter safe-bottom w-full rounded-t-3xl p-5"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="mb-4 flex items-center justify-between">
-              <div className="flex items-center gap-3">
-                <div className="neu-inset-sm flex h-10 w-10 items-center justify-center rounded-full text-xs font-bold text-slate-700 dark:text-slate-200">
-                  {user?.name?.slice(0, 2).toUpperCase() || 'US'}
-                </div>
-                <div>
-                  <p className="text-sm font-semibold text-slate-800 dark:text-white">
-                    {user?.name}
-                  </p>
-                  <p className="text-xs text-slate-500 dark:text-slate-400">{user?.email}</p>
-                </div>
-              </div>
-              <button
-                onClick={() => setMoreOpen(false)}
-                aria-label="Cerrar menú"
-                className="neu-btn flex h-9 w-9 items-center justify-center rounded-full text-slate-600 dark:text-slate-300"
-              >
-                <X className="h-4 w-4" />
-              </button>
-            </div>
-
-            <div className="space-y-2.5">
-              {mobileMoreItems.map(({ to, label, icon: Icon }) => (
-                <NavLink
-                  key={to}
-                  to={to}
-                  className={({ isActive }) =>
-                    `flex min-h-[50px] items-center gap-3 rounded-2xl px-4 text-sm font-medium ${
-                      isActive
-                        ? 'neu-inset text-slate-900 dark:text-white'
-                        : 'neu-btn text-slate-700 dark:text-slate-200'
-                    }`
-                  }
-                >
-                  <Icon className="h-5 w-5" />
-                  {label}
-                </NavLink>
-              ))}
-            </div>
-
-            <button
-              onClick={logout}
-              className="neu-btn mt-4 flex min-h-[48px] w-full items-center justify-center gap-2 rounded-2xl text-sm font-semibold text-rose-600 dark:text-rose-400"
+      <MobileSheet
+        open={moreOpen}
+        title={user?.name || 'Mi cuenta'}
+        subtitle={user?.email}
+        onClose={() => setMoreOpen(false)}
+      >
+        <div className="space-y-2.5">
+          {mobileMoreItems.map(({ to, label, icon: Icon }) => (
+            <NavLink
+              key={to}
+              to={to}
+              className={({ isActive }) =>
+                `flex min-h-[50px] items-center gap-3 rounded-2xl px-4 text-sm font-medium ${
+                  isActive
+                    ? 'neu-inset text-slate-900 dark:text-white'
+                    : 'neu-btn text-slate-700 dark:text-slate-200'
+                }`
+              }
             >
-              <LogOut className="h-4 w-4" />
-              Cerrar sesión
-            </button>
-          </div>
+              <Icon className="h-5 w-5" />
+              {label}
+            </NavLink>
+          ))}
         </div>
-      )}
+
+        <button
+          onClick={logout}
+          className="neu-btn mt-4 flex min-h-[48px] w-full items-center justify-center gap-2 rounded-2xl text-sm font-semibold text-rose-600 dark:text-rose-400"
+        >
+          <LogOut className="h-4 w-4" />
+          Cerrar sesión
+        </button>
+      </MobileSheet>
 
       {/* Mobile Neumorphic Bottom Tab Bar */}
       <nav

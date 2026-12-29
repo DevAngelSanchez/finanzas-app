@@ -1,13 +1,17 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { ChevronRight, Plus, Trash2, X } from 'lucide-react';
+import { ChevronRight, Plus, Trash2 } from 'lucide-react';
+import ConfirmModal from '../components/ConfirmModal';
 import MobileSheet from '../components/MobileSheet';
+import ResponsiveModal from '../components/ResponsiveModal';
 import TransactionDetailModal from '../components/TransactionDetailModal';
+import { useToast } from '../context/ToastContext';
 import { apiRequest } from '../lib/api';
 import { formatMoney } from '../lib/currency';
 import type { Category, CategoryType, Transaction, TransactionsResponse } from '../types';
 
 export default function CategoriesPage() {
+  const toast = useToast();
   const [searchParams, setSearchParams] = useSearchParams();
   const [categories, setCategories] = useState<Category[]>([]);
   const [filter, setFilter] = useState<CategoryType>('EXPENSE');
@@ -21,6 +25,7 @@ export default function CategoriesPage() {
   const [categoryTxs, setCategoryTxs] = useState<Transaction[]>([]);
   const [loadingDetail, setLoadingDetail] = useState(false);
   const [selectedTx, setSelectedTx] = useState<Transaction | null>(null);
+  const [deletingCategory, setDeletingCategory] = useState<Category | null>(null);
 
   const loadCategories = useCallback(async () => {
     const data = await apiRequest<Category[]>('/categories');
@@ -66,20 +71,25 @@ export default function CategoriesPage() {
       setName('');
       setMobileCreateOpen(false);
       await loadCategories();
+      toast.success('Categoría creada correctamente.');
     } catch (err) {
       setError(err instanceof Error ? err.message : 'No se pudo crear la categoría.');
     }
   };
 
-  const handleDelete = async (id: string) => {
-    await apiRequest(`/categories/${id}`, { method: 'DELETE' });
-    if (selectedCategory?.id === id) setSelectedCategory(null);
+  const handleConfirmDelete = async () => {
+    if (!deletingCategory) return;
+    await apiRequest(`/categories/${deletingCategory.id}`, { method: 'DELETE' });
+    if (selectedCategory?.id === deletingCategory.id) setSelectedCategory(null);
+    setDeletingCategory(null);
     await loadCategories();
+    toast.success('Categoría eliminada. Los movimientos asociados quedaron desenlazados.');
   };
 
   const handleDeleteTx = async (id: string) => {
     await apiRequest(`/transactions/${id}`, { method: 'DELETE' });
     setSelectedTx(null);
+    toast.success('Movimiento eliminado correctamente.');
     if (selectedCategory) {
       await openCategoryDetail(selectedCategory);
     }
@@ -289,7 +299,7 @@ export default function CategoriesPage() {
             </button>
             <button
               type="button"
-              onClick={() => void handleDelete(cat.id)}
+              onClick={() => setDeletingCategory(cat)}
               aria-label={`Eliminar ${cat.name}`}
               className="neu-btn shrink-0 rounded-xl p-1.5 text-slate-500 hover:text-rose-600"
             >
@@ -299,60 +309,31 @@ export default function CategoriesPage() {
         ))}
       </div>
 
-      {/* Desktop Detailed Category Modal */}
-      {selectedCategory && (
-        <div
-          className="fixed inset-0 z-40 hidden items-center justify-center bg-slate-900/45 p-4 backdrop-blur-[2px] md:flex"
-          onClick={() => setSelectedCategory(null)}
-        >
-          <div
-            className="neu-card neu-modal-enter max-h-[88vh] w-full max-w-lg overflow-y-auto rounded-3xl p-6"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="mb-4 flex items-start justify-between gap-2 border-b neu-divider pb-3">
-              <div className="flex items-center gap-2.5">
-                <span
-                  className="h-3.5 w-3.5 rounded-full"
-                  style={{ backgroundColor: selectedCategory.color || '#475569' }}
-                />
-                <div>
-                  <h2 className="text-base font-bold text-slate-800 dark:text-white">
-                    {selectedCategory.name}
-                  </h2>
-                  <p className="text-xs text-slate-500">
-                    {categoryTxs.length} movimientos asociados
-                  </p>
-                </div>
-              </div>
-              <button
-                type="button"
-                onClick={() => setSelectedCategory(null)}
-                aria-label="Cerrar"
-                className="neu-btn rounded-full p-1.5 text-slate-500"
-              >
-                <X className="h-4 w-4" />
-              </button>
-            </div>
-            {detailContent}
-          </div>
-        </div>
-      )}
-
-      {/* Mobile Detailed Category Bottom Sheet */}
-      <MobileSheet
+      {/* Detailed Category Modal (Animated Mobile Sheet + Desktop Modal) */}
+      <ResponsiveModal
         open={Boolean(selectedCategory)}
         title={selectedCategory?.name || 'Detalle de categoría'}
         subtitle={`${categoryTxs.length} movimientos asociados`}
         onClose={() => setSelectedCategory(null)}
       >
         {detailContent}
-      </MobileSheet>
+      </ResponsiveModal>
 
       {/* Transaction Detail Modal when tapping any movement inside a category */}
       <TransactionDetailModal
         transaction={selectedTx}
         onClose={() => setSelectedTx(null)}
         onDelete={handleDeleteTx}
+      />
+
+      {/* Delete Category Confirmation */}
+      <ConfirmModal
+        open={Boolean(deletingCategory)}
+        title="¿Eliminar categoría?"
+        message={`Vas a eliminar la categoría "${deletingCategory?.name ?? ''}". Si tiene movimientos asociados, se conservarán pero quedarán sin categoría enlazada.`}
+        confirmLabel="Sí, eliminar"
+        onConfirm={handleConfirmDelete}
+        onCancel={() => setDeletingCategory(null)}
       />
     </div>
   );

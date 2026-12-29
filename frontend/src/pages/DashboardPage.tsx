@@ -1,10 +1,11 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowRight, Camera, Plus, RefreshCw, X } from 'lucide-react';
-import MobileSheet from '../components/MobileSheet';
+import { ArrowRight, Camera, Plus, RefreshCw } from 'lucide-react';
 import QuickTransactionForm from '../components/QuickTransactionForm';
+import ResponsiveModal from '../components/ResponsiveModal';
 import TransactionDetailModal from '../components/TransactionDetailModal';
 import { useAuth } from '../context/AuthContext';
+import { useToast } from '../context/ToastContext';
 import { apiRequest } from '../lib/api';
 import { formatMoney } from '../lib/currency';
 import type {
@@ -27,6 +28,7 @@ function getTimeGreeting(): string {
 
 export default function DashboardPage() {
   const { user } = useAuth();
+  const toast = useToast();
   const [accounts, setAccounts] = useState<Account[]>([]);
   const [categories, setCategories] = useState<Category[]>([]);
   const [contacts, setContacts] = useState<Contact[]>([]);
@@ -67,6 +69,9 @@ export default function DashboardPage() {
       await apiRequest('/exchange-rates/sync', { method: 'POST' });
       const latest = await apiRequest<LatestRates>('/exchange-rates/latest');
       setRates(latest);
+      toast.success('Tasas BCV sincronizadas correctamente.');
+    } catch {
+      toast.error('No se pudieron sincronizar las tasas BCV.');
     } finally {
       setSyncing(false);
     }
@@ -76,6 +81,7 @@ export default function DashboardPage() {
     await apiRequest(`/transactions/${id}`, { method: 'DELETE' });
     setSelectedTx(null);
     await loadData();
+    toast.success('Movimiento eliminado correctamente.');
   };
 
   const summary = txData?.summary;
@@ -456,8 +462,8 @@ export default function DashboardPage() {
         onDelete={handleDeleteTx}
       />
 
-      {/* Mobile Quick Transaction Modal */}
-      <MobileSheet
+      {/* Quick Transaction Modal (Animated Mobile Sheet + Desktop Modal) */}
+      <ResponsiveModal
         open={newTxOpen}
         title="Registrar movimiento"
         onClose={() => setNewTxOpen(false)}
@@ -471,47 +477,10 @@ export default function DashboardPage() {
           onSuccess={async () => {
             setNewTxOpen(false);
             await loadData();
+            toast.success('Movimiento registrado con éxito.');
           }}
         />
-      </MobileSheet>
-
-      {/* Desktop Quick Transaction Modal */}
-      {newTxOpen && (
-        <div
-          className="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/45 p-4 backdrop-blur-[2px] md:flex"
-          onClick={() => setNewTxOpen(false)}
-        >
-          <div
-            className="neu-card neu-modal-enter max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-3xl p-6"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="mb-4 flex items-center justify-between border-b neu-divider pb-3">
-              <h2 className="text-base font-bold text-slate-800 dark:text-white">
-                Registrar movimiento
-              </h2>
-              <button
-                type="button"
-                onClick={() => setNewTxOpen(false)}
-                aria-label="Cerrar"
-                className="neu-btn rounded-full p-1.5 text-slate-500"
-              >
-                <X className="h-4 w-4" />
-              </button>
-            </div>
-            <QuickTransactionForm
-              accounts={accounts}
-              categories={categories}
-              contacts={contacts}
-              rates={rates}
-              autoFocusAmount
-              onSuccess={async () => {
-                setNewTxOpen(false);
-                await loadData();
-              }}
-            />
-          </div>
-        </div>
-      )}
+      </ResponsiveModal>
     </div>
   );
 }

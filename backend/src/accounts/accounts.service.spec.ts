@@ -12,6 +12,9 @@ describe('AccountsService', () => {
       create: jest.Mock;
       update: jest.Mock;
     };
+    transaction: {
+      deleteMany: jest.Mock;
+    };
   };
 
   beforeEach(() => {
@@ -21,6 +24,9 @@ describe('AccountsService', () => {
         findFirst: jest.fn(),
         create: jest.fn(),
         update: jest.fn(),
+      },
+      transaction: {
+        deleteMany: jest.fn(),
       },
     };
     service = new AccountsService(prisma as unknown as PrismaService);
@@ -76,16 +82,20 @@ describe('AccountsService', () => {
     await expect(service.remove('user-1', 'missing-id')).rejects.toThrow(NotFoundException);
   });
 
-  it('soft-deletes an existing account by setting isActive to false', async () => {
+  it('deletes associated transactions and archives an existing account', async () => {
     prisma.account.findFirst.mockResolvedValue({ id: 'acc-1', userId: 'user-1' });
+    prisma.transaction.deleteMany.mockResolvedValue({ count: 3 });
     prisma.account.update.mockResolvedValue({ id: 'acc-1', isActive: false });
 
     const result = await service.remove('user-1', 'acc-1');
 
+    expect(prisma.transaction.deleteMany).toHaveBeenCalledWith({
+      where: { userId: 'user-1', accountId: 'acc-1' },
+    });
     expect(prisma.account.update).toHaveBeenCalledWith({
       where: { id: 'acc-1' },
       data: { isActive: false },
     });
-    expect(result).toEqual({ deleted: true, id: 'acc-1' });
+    expect(result).toEqual({ deleted: true, id: 'acc-1', deletedTransactionsCount: 3 });
   });
 });

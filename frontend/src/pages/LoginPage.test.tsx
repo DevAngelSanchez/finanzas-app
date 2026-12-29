@@ -31,21 +31,14 @@ describe('LoginPage', () => {
     });
   });
 
-  it('renders Google OAuth link when backend reports google provider enabled', async () => {
-    vi.spyOn(globalThis, 'fetch').mockResolvedValue({
-      ok: true,
-      status: 200,
-      json: async () => ({ google: true }),
-    } as Response);
-
+  it('does not render Google OAuth section while temporarily disabled', () => {
     render(
       <AuthProvider>
         <LoginPage />
       </AuthProvider>,
     );
 
-    await waitFor(() => {
-      expect(screen.getByRole('link', { name: 'Continuar con Google' })).toBeInTheDocument();
-    });
+    expect(screen.queryByRole('link', { name: /Google/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Google/i })).not.toBeInTheDocument();
   });
 });

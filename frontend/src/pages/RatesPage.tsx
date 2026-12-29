@@ -1,11 +1,13 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { Plus, RefreshCw } from 'lucide-react';
 import MobileSheet from '../components/MobileSheet';
+import { useToast } from '../context/ToastContext';
 import { apiRequest } from '../lib/api';
 import { parseDecimal, sanitizeDecimalInput } from '../lib/number';
 import type { Currency, ExchangeRate, RateSource } from '../types';
 
 export default function RatesPage() {
+  const toast = useToast();
   const [rates, setRates] = useState<ExchangeRate[]>([]);
   const [syncing, setSyncing] = useState(false);
   const [mobileManualOpen, setMobileManualOpen] = useState(false);
@@ -37,8 +39,10 @@ export default function RatesPage() {
           ? `Sincronizadas ${res.synced.length} tasas. Avisos: ${res.errors.join(' | ')}`
           : `Tasas BCV sincronizadas correctamente (${res.synced.length} actualizadas).`,
       );
+      toast.success('Tasas BCV sincronizadas.');
     } catch (err) {
       setMessage(err instanceof Error ? err.message : 'Error al sincronizar.');
+      toast.error('Error al sincronizar tasas BCV.');
     } finally {
       setSyncing(false);
     }
@@ -66,6 +70,7 @@ export default function RatesPage() {
     setMobileManualOpen(false);
     await loadRates();
     setMessage('Tasa guardada correctamente.');
+    toast.success('Tasa guardada correctamente.');
   };
 
   return (

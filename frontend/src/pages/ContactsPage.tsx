@@ -1,11 +1,15 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
-import { Building2, Plus, Search, Trash2, User, X } from 'lucide-react';
+import { Building2, Pencil, Plus, Search, Trash2, User } from 'lucide-react';
+import ConfirmModal from '../components/ConfirmModal';
 import MobileSheet from '../components/MobileSheet';
+import ResponsiveModal from '../components/ResponsiveModal';
+import { useToast } from '../context/ToastContext';
 import { apiRequest } from '../lib/api';
 import { formatMoney } from '../lib/currency';
 import type { Contact, ContactDetail, ContactType } from '../types';
 
 export default function ContactsPage() {
+  const toast = useToast();
   const [contacts, setContacts] = useState<Contact[]>([]);
   const [selected, setSelected] = useState<ContactDetail | null>(null);
   const [filterType, setFilterType] = useState<string>('');
@@ -17,6 +21,19 @@ export default function ContactsPage() {
   const [phone, setPhone] = useState('');
   const [notes, setNotes] = useState('');
   const [error, setError] = useState<string | null>(null);
+
+  // Edit contact modal state
+  const [editingContact, setEditingContact] = useState<Contact | null>(null);
+  const [editName, setEditName] = useState('');
+  const [editType, setEditType] = useState<ContactType>('COMPANY');
+  const [editPhone, setEditPhone] = useState('');
+  const [editEmail, setEditEmail] = useState('');
+  const [editNotes, setEditNotes] = useState('');
+  const [savingEdit, setSavingEdit] = useState(false);
+  const [editError, setEditError] = useState<string | null>(null);
+
+  // Delete confirmation modal state
+  const [deletingContact, setDeletingContact] = useState<Contact | null>(null);
 
   const loadContacts = useCallback(async () => {
     const params = new URLSearchParams();
@@ -48,8 +65,50 @@ export default function ContactsPage() {
       setNotes('');
       setMobileCreateOpen(false);
       await loadContacts();
+      toast.success('Contacto creado correctamente.');
     } catch (err) {
       setError(err instanceof Error ? err.message : 'No se pudo crear el contacto.');
+    }
+  };
+
+  const openEditModal = (contact: Contact) => {
+    setEditingContact(contact);
+    setEditName(contact.name);
+    setEditType(contact.type);
+    setEditPhone(contact.phone ?? '');
+    setEditEmail(contact.email ?? '');
+    setEditNotes(contact.notes ?? '');
+    setEditError(null);
+  };
+
+  const handleUpdate = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!editingContact) return;
+    setEditError(null);
+    setSavingEdit(true);
+    try {
+      await apiRequest(`/contacts/${editingContact.id}`, {
+        method: 'PATCH',
+        body: JSON.stringify({
+          name: editName,
+          type: editType,
+          phone: editPhone || undefined,
+          email: editEmail || undefined,
+          notes: editNotes || undefined,
+        }),
+      });
+      const updatedId = editingContact.id;
+      setEditingContact(null);
+      await loadContacts();
+      if (selected?.id === updatedId) {
+        const detail = await apiRequest<ContactDetail>(`/contacts/${updatedId}`);
+        setSelected(detail);
+      }
+      toast.success('Contacto actualizado correctamente.');
+    } catch (err) {
+      setEditError(err instanceof Error ? err.message : 'No se pudo actualizar el contacto.');
+    } finally {
+      setSavingEdit(false);
     }
   };
 
@@ -58,10 +117,13 @@ export default function ContactsPage() {
     setSelected(detail);
   };
 
-  const handleDelete = async (id: string) => {
-    await apiRequest(`/contacts/${id}`, { method: 'DELETE' });
-    if (selected?.id === id) setSelected(null);
+  const handleConfirmDelete = async () => {
+    if (!deletingContact) return;
+    await apiRequest(`/contacts/${deletingContact.id}`, { method: 'DELETE' });
+    if (selected?.id === deletingContact.id) setSelected(null);
+    setDeletingContact(null);
     await loadContacts();
+    toast.success('Contacto eliminado. Los movimientos asociados quedaron desenlazados.');
   };
 
   return (
@@ -227,14 +289,7 @@ export default function ContactsPage() {
         </div>
       </div>
 
-      <div className="grid gap-6 lg:grid-cols-3">
-        <div
-          className={
-            selected
-              ? 'grid gap-4 sm:grid-cols-2 lg:col-span-2'
-              : 'grid gap-4 sm:grid-cols-2 lg:col-span-3 lg:grid-cols-3 xl:grid-cols-4'
-          }
-        >
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
           {contacts.length === 0 ? (
             <p className="neu-inset col-span-full rounded-2xl p-6 text-center text-xs text-slate-500">
               No hay contactos registrados todavía.
@@ -265,15 +320,30 @@ export default function ContactsPage() {
                       </p>
                     </div>
                   </div>
-                  <button
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      void handleDelete(c.id);
-                    }}
-                    className="neu-btn rounded-lg p-1.5 text-slate-500 hover:text-rose-600"
-                  >
-                    <Trash2 className="h-3.5 w-3.5" />
-                  </button>
+                  <div className="flex items-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        openEditModal(c);
+                      }}
+                      title="Editar contacto"
+                      className="neu-btn rounded-lg p-1.5 text-slate-500 hover:text-slate-900 dark:hover:text-white"
+                    >
+                      <Pencil className="h-3.5 w-3.5" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setDeletingContact(c);
+                      }}
+                      title="Eliminar contacto"
+                      className="neu-btn rounded-lg p-1.5 text-slate-500 hover:text-rose-600"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
                 </div>
 
                 <div className="tabular-nums mt-4 grid grid-cols-2 gap-2 border-t neu-divider pt-3 text-xs">
@@ -295,86 +365,31 @@ export default function ContactsPage() {
           )}
         </div>
 
-        {/* Desktop Side Panel */}
+      {/* Contact History Modal (Animated Mobile Sheet + Desktop Modal) */}
+      <ResponsiveModal
+        open={Boolean(selected)}
+        title={selected?.name || 'Detalle de contacto'}
+        subtitle={
+          selected ? selected.phone || selected.email || selected.notes || 'Historial de movimientos' : undefined
+        }
+        onClose={() => setSelected(null)}
+      >
         {selected && (
-          <aside className="neu-card hidden rounded-3xl p-5 lg:block">
-            <div className="flex items-start justify-between">
-              <div>
-                <h2 className="text-base font-bold text-slate-800 dark:text-white">
-                  {selected.name}
-                </h2>
-                <p className="text-xs text-slate-500">
-                  {selected.phone || selected.notes || 'Historial de movimientos'}
-                </p>
-              </div>
+          <div className="space-y-4">
+            <div className="flex justify-end">
               <button
-                onClick={() => setSelected(null)}
-                className="neu-btn rounded-full p-1.5 text-slate-500"
+                type="button"
+                onClick={() => openEditModal(selected)}
+                className="neu-btn inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-semibold text-slate-700 dark:text-slate-200"
               >
-                <X className="h-4 w-4" />
+                <Pencil className="h-3.5 w-3.5" />
+                Editar contacto
               </button>
             </div>
 
-            <div className="mt-4 space-y-2">
+            <div className="max-h-[50vh] space-y-2 overflow-y-auto pr-1">
               {selected.transactions.length === 0 ? (
-                <p className="text-xs text-slate-500">Sin movimientos asociados aún.</p>
-              ) : (
-                selected.transactions.map((tx) => (
-                  <div
-                    key={tx.id}
-                    className="neu-card-sm flex items-center justify-between rounded-2xl px-3.5 py-2.5 text-xs"
-                  >
-                    <div>
-                      <p className="font-semibold text-slate-800 dark:text-slate-100">
-                        {tx.description || tx.category?.name || 'Movimiento'}
-                      </p>
-                      <p className="text-[11px] text-slate-500">{tx.transactionDate.slice(0, 10)}</p>
-                    </div>
-                    <div className="tabular-nums text-right">
-                      <p className="font-bold text-slate-900 dark:text-white">
-                        {tx.type === 'INCOME' ? '+' : '-'}
-                        {formatMoney(tx.amountUsd, 'USD')}
-                      </p>
-                      <p className="text-[10px] text-slate-500">{formatMoney(tx.amountVes, 'VES')}</p>
-                    </div>
-                  </div>
-                ))
-              )}
-            </div>
-          </aside>
-        )}
-      </div>
-
-      {/* Mobile Contact History Bottom Sheet */}
-      {selected && (
-        <div
-          className="fixed inset-0 z-50 flex h-[100dvh] items-end bg-black/45 backdrop-blur-[2px] lg:hidden"
-          onClick={() => setSelected(null)}
-        >
-          <div
-            onClick={(e) => e.stopPropagation()}
-            className="neu-card neu-sheet-enter safe-bottom max-h-[80dvh] w-full space-y-3 overflow-y-auto rounded-t-3xl p-5"
-          >
-            <div className="flex items-start justify-between">
-              <div>
-                <h2 className="text-base font-bold text-slate-800 dark:text-white">
-                  {selected.name}
-                </h2>
-                <p className="text-xs text-slate-500">
-                  {selected.phone || selected.notes || 'Historial de movimientos'}
-                </p>
-              </div>
-              <button
-                onClick={() => setSelected(null)}
-                className="neu-btn flex h-8 w-8 items-center justify-center rounded-full text-slate-600 dark:text-slate-300"
-              >
-                <X className="h-4 w-4" />
-              </button>
-            </div>
-
-            <div className="space-y-2">
-              {selected.transactions.length === 0 ? (
-                <p className="py-4 text-center text-xs text-slate-500">
+                <p className="neu-inset-sm rounded-2xl py-6 text-center text-xs text-slate-500">
                   Sin movimientos asociados aún.
                 </p>
               ) : (
@@ -401,8 +416,92 @@ export default function ContactsPage() {
               )}
             </div>
           </div>
-        </div>
-      )}
+        )}
+      </ResponsiveModal>
+
+      {/* Edit Contact Modal */}
+      <ResponsiveModal
+        open={Boolean(editingContact)}
+        title="Editar contacto"
+        subtitle={editingContact?.name}
+        onClose={() => setEditingContact(null)}
+        maxWidthClass="md:max-w-md"
+      >
+        <form onSubmit={handleUpdate} className="space-y-3.5">
+          <div>
+            <label className="mb-1 block text-xs text-slate-500">Nombre o empresa</label>
+            <input
+              type="text"
+              required
+              minLength={2}
+              value={editName}
+              onChange={(e) => setEditName(e.target.value)}
+              className="neu-input h-11 w-full rounded-xl px-3.5 text-base"
+            />
+          </div>
+          <div>
+            <label className="mb-1 block text-xs text-slate-500">Tipo</label>
+            <select
+              value={editType}
+              onChange={(e) => setEditType(e.target.value as ContactType)}
+              className="neu-input h-11 w-full rounded-xl px-3 text-sm"
+            >
+              <option value="COMPANY">Empresa / Comercio</option>
+              <option value="PERSON">Persona</option>
+            </select>
+          </div>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <div>
+              <label className="mb-1 block text-xs text-slate-500">Teléfono</label>
+              <input
+                type="text"
+                value={editPhone}
+                onChange={(e) => setEditPhone(e.target.value)}
+                placeholder="Opcional"
+                className="neu-input h-11 w-full rounded-xl px-3.5 text-sm"
+              />
+            </div>
+            <div>
+              <label className="mb-1 block text-xs text-slate-500">Correo</label>
+              <input
+                type="email"
+                value={editEmail}
+                onChange={(e) => setEditEmail(e.target.value)}
+                placeholder="Opcional"
+                className="neu-input h-11 w-full rounded-xl px-3.5 text-sm"
+              />
+            </div>
+          </div>
+          <div>
+            <label className="mb-1 block text-xs text-slate-500">Nota / RIF</label>
+            <input
+              type="text"
+              value={editNotes}
+              onChange={(e) => setEditNotes(e.target.value)}
+              placeholder="Opcional"
+              className="neu-input h-11 w-full rounded-xl px-3.5 text-sm"
+            />
+          </div>
+          {editError && <p className="text-xs text-rose-600 dark:text-rose-400">{editError}</p>}
+          <button
+            type="submit"
+            disabled={savingEdit}
+            className="neu-btn-primary flex min-h-[48px] w-full items-center justify-center rounded-2xl text-sm font-semibold disabled:opacity-60"
+          >
+            {savingEdit ? 'Guardando...' : 'Guardar cambios'}
+          </button>
+        </form>
+      </ResponsiveModal>
+
+      {/* Delete Contact Confirmation */}
+      <ConfirmModal
+        open={Boolean(deletingContact)}
+        title="¿Eliminar contacto?"
+        message={`Vas a eliminar a "${deletingContact?.name ?? ''}". Si tiene movimientos asociados, se conservarán pero quedarán sin contacto enlazado.`}
+        confirmLabel="Sí, eliminar"
+        onConfirm={handleConfirmDelete}
+        onCancel={() => setDeletingContact(null)}
+      />
     </div>
   );
 }

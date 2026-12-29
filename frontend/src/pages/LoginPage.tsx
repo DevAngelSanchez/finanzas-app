@@ -1,7 +1,8 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { Wallet } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
-import { API_URL, apiRequest } from '../lib/api';
+
+const SESSION_NOTICE_DURATION_MS = 60 * 1000;
 
 export default function LoginPage() {
   const { login, register, sessionExpiredNotice, clearSessionNotice } = useAuth();
@@ -11,13 +12,14 @@ export default function LoginPage() {
   const [password, setPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
-  const [googleEnabled, setGoogleEnabled] = useState(false);
 
   useEffect(() => {
-    apiRequest<{ google: boolean }>('/auth/providers')
-      .then((res) => setGoogleEnabled(res.google))
-      .catch(() => {});
-  }, []);
+    if (!sessionExpiredNotice) return;
+    const timer = window.setTimeout(() => {
+      clearSessionNotice();
+    }, SESSION_NOTICE_DURATION_MS);
+    return () => window.clearTimeout(timer);
+  }, [sessionExpiredNotice, clearSessionNotice]);
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
@@ -156,30 +158,6 @@ export default function LoginPage() {
                 : 'Crear cuenta'}
           </button>
         </form>
-
-        <div className="my-6 flex items-center gap-3 text-xs text-slate-400">
-          <div className="h-px flex-1 bg-slate-300/60 dark:bg-slate-700/60" />
-          o continúa con
-          <div className="h-px flex-1 bg-slate-300/60 dark:bg-slate-700/60" />
-        </div>
-
-        {googleEnabled ? (
-          <a
-            href={`${API_URL}/auth/google`}
-            className="neu-btn flex h-11 w-full items-center justify-center gap-2 rounded-2xl text-sm font-semibold text-slate-800 dark:text-white"
-          >
-            Continuar con Google
-          </a>
-        ) : (
-          <button
-            type="button"
-            disabled
-            title="Configura GOOGLE_CLIENT_ID y GOOGLE_CLIENT_SECRET en backend/.env para activar"
-            className="neu-inset-sm flex h-11 w-full cursor-not-allowed items-center justify-center gap-2 rounded-2xl text-xs font-medium text-slate-400"
-          >
-            Google OAuth (configurar en backend/.env)
-          </button>
-        )}
       </div>
     </div>
   );

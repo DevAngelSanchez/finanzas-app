@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { X } from 'lucide-react';
 
 interface MobileSheetProps {
@@ -9,6 +9,8 @@ interface MobileSheetProps {
   children: ReactNode;
 }
 
+const EXIT_MS = 200;
+
 export default function MobileSheet({
   open,
   title,
@@ -16,16 +18,37 @@ export default function MobileSheet({
   onClose,
   children,
 }: MobileSheetProps) {
-  if (!open) return null;
+  const [rendered, setRendered] = useState(open);
+  const [closing, setClosing] = useState(false);
+
+  useEffect(() => {
+    if (open) {
+      setRendered(true);
+      setClosing(false);
+    } else if (rendered) {
+      setClosing(true);
+      const timer = window.setTimeout(() => {
+        setRendered(false);
+        setClosing(false);
+      }, EXIT_MS);
+      return () => window.clearTimeout(timer);
+    }
+  }, [open, rendered]);
+
+  if (!rendered) return null;
 
   return (
     <div
-      className="fixed inset-0 z-50 flex h-[100dvh] items-end bg-black/45 backdrop-blur-[2px] md:hidden"
+      className={`fixed inset-0 z-50 flex h-[100dvh] items-end bg-black/45 backdrop-blur-[2px] md:hidden ${
+        closing ? 'neu-backdrop-exit pointer-events-none' : 'neu-backdrop-enter'
+      }`}
       onClick={onClose}
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="neu-card neu-sheet-enter safe-bottom max-h-[88dvh] w-full overflow-y-auto rounded-t-3xl p-5"
+        className={`neu-card safe-bottom max-h-[88dvh] w-full overflow-y-auto rounded-t-3xl p-5 ${
+          closing ? 'neu-sheet-exit' : 'neu-sheet-enter'
+        }`}
       >
         <div className="mb-4 flex items-start justify-between gap-3">
           <div>

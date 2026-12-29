@@ -1,7 +1,10 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { CalendarClock, Check, Plus, Trash2, X } from 'lucide-react';
+import ConfirmModal from '../components/ConfirmModal';
 import MobileSheet from '../components/MobileSheet';
 import QuickDebtForm from '../components/QuickDebtForm';
+import ResponsiveModal from '../components/ResponsiveModal';
+import { useToast } from '../context/ToastContext';
 import { apiRequest } from '../lib/api';
 import { formatMoney } from '../lib/currency';
 import { parseDecimal, sanitizeDecimalInput } from '../lib/number';
@@ -14,6 +17,7 @@ import type {
 } from '../types';
 
 export default function DebtsPage() {
+  const toast = useToast();
   const [debtsRes, setDebtsRes] = useState<DebtsResponse | null>(null);
   const [schedule, setSchedule] = useState<ScheduleItem[]>([]);
   const [contacts, setContacts] = useState<Contact[]>([]);
@@ -24,6 +28,7 @@ export default function DebtsPage() {
   const [mobileCreateOpen, setMobileCreateOpen] = useState(false);
   const [showDesktopForm, setShowDesktopForm] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [deletingDebtId, setDeletingDebtId] = useState<string | null>(null);
 
   const [payingTarget, setPayingTarget] = useState<{
     debtId: string;
@@ -93,6 +98,7 @@ export default function DebtsPage() {
       setPayingTarget(null);
       setPayAmount('');
       await loadAll();
+      toast.success('Abono registrado correctamente.');
     } catch (err) {
       setError(err instanceof Error ? err.message : 'No se pudo registrar el pago.');
     } finally {
@@ -100,9 +106,12 @@ export default function DebtsPage() {
     }
   };
 
-  const handleDelete = async (id: string) => {
-    await apiRequest(`/debts/${id}`, { method: 'DELETE' });
+  const handleConfirmDelete = async () => {
+    if (!deletingDebtId) return;
+    await apiRequest(`/debts/${deletingDebtId}`, { method: 'DELETE' });
+    setDeletingDebtId(null);
     await loadAll();
+    toast.success('Deuda / préstamo eliminado correctamente.');
   };
 
   const summary = debtsRes?.summary;
@@ -206,6 +215,7 @@ export default function DebtsPage() {
             onSuccess={async () => {
               setShowDesktopForm(false);
               await loadAll();
+              toast.success('Préstamo / deuda registrado con éxito.');
             }}
           />
         </div>
@@ -224,37 +234,21 @@ export default function DebtsPage() {
           onSuccess={async () => {
             setMobileCreateOpen(false);
             await loadAll();
+            toast.success('Préstamo / deuda registrado con éxito.');
           }}
         />
       </MobileSheet>
 
-      {/* Payment Modal */}
-      {payingTarget && (
-        <div
-          className="fixed inset-0 z-50 flex h-[100dvh] items-end justify-center bg-black/45 backdrop-blur-[2px] md:items-center md:p-4"
-          onClick={() => setPayingTarget(null)}
-        >
-          <form
-            onSubmit={handleConfirmPay}
-            onClick={(e) => e.stopPropagation()}
-            className="neu-card neu-sheet-enter safe-bottom w-full max-w-md space-y-4 rounded-t-3xl p-5 md:rounded-3xl"
-          >
-            <div className="flex items-start justify-between">
-              <div>
-                <h2 className="text-base font-bold text-slate-800 dark:text-white">
-                  Registrar abono / pago
-                </h2>
-                <p className="text-xs text-slate-500">{payingTarget.label}</p>
-              </div>
-              <button
-                type="button"
-                onClick={() => setPayingTarget(null)}
-                className="neu-btn flex h-8 w-8 items-center justify-center rounded-full text-slate-600 dark:text-slate-300"
-              >
-                <X className="h-4 w-4" />
-              </button>
-            </div>
-
+      {/* Payment Modal (Animated Mobile Sheet + Desktop Modal) */}
+      <ResponsiveModal
+        open={Boolean(payingTarget)}
+        title="Registrar abono / pago"
+        subtitle={payingTarget?.label}
+        onClose={() => setPayingTarget(null)}
+        maxWidthClass="md:max-w-md"
+      >
+        {payingTarget && (
+          <form onSubmit={handleConfirmPay} className="space-y-4">
             <div>
               <label className="mb-1 block text-xs text-slate-500">
                 Monto ({payingTarget.currency})
@@ -294,8 +288,8 @@ export default function DebtsPage() {
               {paying ? 'Registrando...' : 'Confirmar pago'}
             </button>
           </form>
-        </div>
-      )}
+        )}
+      </ResponsiveModal>
 
       {activeTab === 'list' ? (
         <div className="space-y-4">
@@ -351,7 +345,8 @@ export default function DebtsPage() {
                         </p>
                       </div>
                       <button
-                        onClick={() => handleDelete(debt.id)}
+                        type="button"
+                        onClick={() => setDeletingDebtId(debt.id)}
                         className="neu-btn rounded-xl p-1.5 text-slate-500 hover:text-rose-600"
                       >
                         <Trash2 className="h-4 w-4" />
@@ -541,6 +536,14 @@ export default function DebtsPage() {
           </div>
         </>
       )}
+      <ConfirmModal
+        open={Boolean(deletingDebtId)}
+        title="¿Eliminar préstamo o deuda?"
+        message="Se eliminará este registro junto con sus cuotas programadas. Los movimientos ya registrados en tu historial se conservarán."
+        confirmLabel="Sí, eliminar"
+        onConfirm={handleConfirmDelete}
+        onCancel={() => setDeletingDebtId(null)}
+      />
     </div>
   );
 }

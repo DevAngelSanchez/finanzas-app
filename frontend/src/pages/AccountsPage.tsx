@@ -1,7 +1,10 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import { ChevronRight, Plus, Trash2, X } from 'lucide-react';
+import { ChevronRight, Plus, Trash2 } from 'lucide-react';
+import ConfirmModal from '../components/ConfirmModal';
 import MobileSheet from '../components/MobileSheet';
+import ResponsiveModal from '../components/ResponsiveModal';
 import TransactionDetailModal from '../components/TransactionDetailModal';
+import { useToast } from '../context/ToastContext';
 import { apiRequest } from '../lib/api';
 import { formatMoney } from '../lib/currency';
 import { parseDecimal, sanitizeDecimalInput } from '../lib/number';
@@ -15,6 +18,7 @@ const typeLabels: Record<AccountType, string> = {
 };
 
 export default function AccountsPage() {
+  const toast = useToast();
   const [accounts, setAccounts] = useState<Account[]>([]);
   const [mobileCreateOpen, setMobileCreateOpen] = useState(false);
   const [name, setName] = useState('');
@@ -29,6 +33,7 @@ export default function AccountsPage() {
   const [accountSummary, setAccountSummary] = useState<TransactionsResponse['summary'] | null>(null);
   const [loadingAccountDetail, setLoadingAccountDetail] = useState(false);
   const [selectedTx, setSelectedTx] = useState<Transaction | null>(null);
+  const [deletingAccount, setDeletingAccount] = useState<Account | null>(null);
 
   const loadAccounts = async () => {
     const data = await apiRequest<Account[]>('/accounts');
@@ -71,6 +76,7 @@ export default function AccountsPage() {
       setInitialBalance('0');
       setMobileCreateOpen(false);
       await loadAccounts();
+      toast.success('Cuenta creada correctamente.');
     } catch (err) {
       setError(err instanceof Error ? err.message : 'No se pudo crear la cuenta.');
     } finally {
@@ -78,15 +84,27 @@ export default function AccountsPage() {
     }
   };
 
-  const handleDelete = async (id: string) => {
-    await apiRequest(`/accounts/${id}`, { method: 'DELETE' });
-    if (selectedAccount?.id === id) setSelectedAccount(null);
+  const handleConfirmDelete = async () => {
+    if (!deletingAccount) return;
+    const res = await apiRequest<{ deleted: boolean; deletedTransactionsCount?: number }>(
+      `/accounts/${deletingAccount.id}`,
+      { method: 'DELETE' },
+    );
+    if (selectedAccount?.id === deletingAccount.id) setSelectedAccount(null);
+    setDeletingAccount(null);
     await loadAccounts();
+    const removedTxs = res.deletedTransactionsCount ?? 0;
+    toast.success(
+      removedTxs > 0
+        ? `Cuenta eliminada junto con ${removedTxs} movimiento(s) asociado(s).`
+        : 'Cuenta eliminada correctamente.',
+    );
   };
 
   const handleDeleteTx = async (id: string) => {
     await apiRequest(`/transactions/${id}`, { method: 'DELETE' });
     setSelectedTx(null);
+    toast.success('Movimiento eliminado correctamente.');
     if (selectedAccount) {
       await openAccountDetail(selectedAccount);
     }
@@ -329,9 +347,9 @@ export default function AccountsPage() {
                 type="button"
                 onClick={(e) => {
                   e.stopPropagation();
-                  void handleDelete(acc.id);
+                  setDeletingAccount(acc);
                 }}
-                title="Archivar cuenta"
+                title="Eliminar cuenta"
                 className="neu-btn rounded-xl p-1.5 text-slate-500 hover:text-rose-600"
               >
                 <Trash2 className="h-4 w-4" />
@@ -349,51 +367,33 @@ export default function AccountsPage() {
         ))}
       </div>
 
-      {/* Desktop Account Detail Modal */}
-      {selectedAccount && (
-        <div
-          className="fixed inset-0 z-40 hidden items-center justify-center bg-slate-900/45 p-4 backdrop-blur-[2px] md:flex"
-          onClick={() => setSelectedAccount(null)}
-        >
-          <div
-            className="neu-card neu-modal-enter max-h-[88vh] w-full max-w-lg overflow-y-auto rounded-3xl p-6"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="mb-4 flex items-start justify-between gap-2 border-b neu-divider pb-3">
-              <div>
-                <p className="text-xs text-slate-500">{typeLabels[selectedAccount.type]}</p>
-                <h2 className="text-base font-bold text-slate-800 dark:text-white">
-                  {selectedAccount.name}
-                </h2>
-              </div>
-              <button
-                type="button"
-                onClick={() => setSelectedAccount(null)}
-                aria-label="Cerrar"
-                className="neu-btn rounded-full p-1.5 text-slate-500"
-              >
-                <X className="h-4 w-4" />
-              </button>
-            </div>
-            {accountDetailContent}
-          </div>
-        </div>
-      )}
-
-      {/* Mobile Account Detail Bottom Sheet */}
-      <MobileSheet
+      {/* Account Detail Modal (Animated Mobile Sheet + Desktop Modal) */}
+      <ResponsiveModal
         open={Boolean(selectedAccount)}
         title={selectedAccount?.name || 'Detalle de cuenta'}
-        subtitle={selectedAccount ? `${typeLabels[selectedAccount.type]} · ${accountTxs.length} movimientos` : undefined}
+        subtitle={
+          selectedAccount
+            ? `${typeLabels[selectedAccount.type]} · ${accountTxs.length} movimientos`
+            : undefined
+        }
         onClose={() => setSelectedAccount(null)}
       >
         {accountDetailContent}
-      </MobileSheet>
+      </ResponsiveModal>
 
       <TransactionDetailModal
         transaction={selectedTx}
         onClose={() => setSelectedTx(null)}
         onDelete={handleDeleteTx}
+      />
+
+      <ConfirmModal
+        open={Boolean(deletingAccount)}
+        title="¿Eliminar cuenta?"
+        message={`¡Atención! Al eliminar la cuenta "${deletingAccount?.name ?? ''}", también se eliminarán permanentemente todos los movimientos asociados a ella. Esta acción no se puede deshacer.`}
+        confirmLabel="Sí, eliminar todo"
+        onConfirm={handleConfirmDelete}
+        onCancel={() => setDeletingAccount(null)}
       />
     </div>
   );

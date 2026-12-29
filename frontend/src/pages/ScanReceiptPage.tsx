@@ -1,6 +1,7 @@
 import { useEffect, useState, type ChangeEvent, type FormEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Camera, Check, Image, Loader2, Trash2, Upload } from 'lucide-react';
+import { useToast } from '../context/ToastContext';
 import { apiRequest, apiUpload } from '../lib/api';
 import { estimateConversion, formatMoney } from '../lib/currency';
 import { parseDecimal, sanitizeDecimalInput } from '../lib/number';
@@ -20,6 +21,7 @@ const CURRENCIES: Currency[] = ['USD', 'VES', 'USDT', 'EUR'];
 
 export default function ScanReceiptPage() {
   const navigate = useNavigate();
+  const toast = useToast();
   const [accounts, setAccounts] = useState<Account[]>([]);
   const [categories, setCategories] = useState<Category[]>([]);
   const [contacts, setContacts] = useState<Contact[]>([]);
@@ -129,6 +131,7 @@ export default function ScanReceiptPage() {
           items,
         }),
       });
+      toast.success('Movimiento guardado desde el recibo.');
       navigate('/transactions');
     } catch (err) {
       setError(err instanceof Error ? err.message : 'No se pudo guardar el movimiento.');

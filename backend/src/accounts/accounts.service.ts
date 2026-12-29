@@ -69,11 +69,19 @@ export class AccountsService {
       throw new NotFoundException('Cuenta no encontrada.');
     }
 
+    const deletedTxs = await this.prisma.transaction.deleteMany({
+      where: { userId, accountId: id },
+    });
+
     await this.prisma.account.update({
       where: { id },
       data: { isActive: false },
     });
 
-    return { deleted: true, id };
+    return {
+      deleted: true,
+      id,
+      deletedTransactionsCount: deletedTxs.count,
+    };
   }
 }
