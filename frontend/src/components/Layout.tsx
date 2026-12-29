@@ -199,6 +199,22 @@ export default function Layout() {
           <div key={location.pathname} className="neu-page-enter">
             <Outlet />
           </div>
+
+          <footer className="mt-10 border-t neu-divider pt-4 pb-2 text-center text-[11px] text-slate-500 dark:text-slate-400">
+            <div className="flex flex-wrap items-center justify-center gap-x-2 gap-y-1">
+              <span>© {new Date().getFullYear()}</span>
+              <a
+                href="https://github.com/DevAngelSanchez"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="font-semibold text-slate-700 hover:underline dark:text-slate-200"
+              >
+                DevAngelSanchez
+              </a>
+              <span aria-hidden="true">·</span>
+              <span className="tabular-nums font-medium">v1.0.0</span>
+            </div>
+          </footer>
         </main>
       </div>
 
