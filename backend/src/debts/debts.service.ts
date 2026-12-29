@@ -10,6 +10,7 @@ import { PrismaService } from '../prisma/prisma.service';
 import { TransactionsService } from '../transactions/transactions.service';
 import { CreateDebtDto, InstallmentFrequency } from './dto/create-debt.dto';
 import { PayInstallmentDto } from './dto/pay-installment.dto';
+import { UpdateDebtDto } from './dto/update-debt.dto';
 
 @Injectable()
 export class DebtsService {
@@ -181,6 +182,128 @@ export class DebtsService {
         notes: inst.debtLoan.notes,
       };
     });
+  }
+
+  async update(userId: string, id: string, dto: UpdateDebtDto) {
+    const existing = await this.prisma.debtLoan.findFirst({
+      where: { id, userId },
+      include: {
+        contact: true,
+        installments: { orderBy: { scheduledDate: 'asc' } },
+      },
+    });
+
+    if (!existing) {
+      throw new NotFoundException('Préstamo o deuda no encontrado.');
+    }
+
+    if (dto.contactId && dto.contactId !== existing.contactId) {
+      const contact = await this.prisma.contact.findFirst({
+        where: { id: dto.contactId, userId },
+      });
+      if (!contact) {
+        throw new NotFoundException('Contacto no encontrado.');
+      }
+    }
+
+    const updatedInstallmentAmounts = new Map<string, number>();
+    const updatedInstallmentDates = new Map<string, Date>();
+
+    if (dto.installments?.length) {
+      for (const patch of dto.installments) {
+        const current = existing.installments.find((inst) => inst.id === patch.id);
+        if (!current) continue;
+
+        const paid = Number(current.paidAmount);
+        const nextExpected =
+          patch.expectedAmount !== undefined
+            ? this.round2(patch.expectedAmount)
+            : Number(current.expectedAmount);
+
+        if (nextExpected < paid) {
+          throw new BadRequestException(
+            'El monto de una cuota no puede ser menor al monto ya pagado.',
+          );
+        }
+
+        const nextDate = patch.scheduledDate
+          ? new Date(`${patch.scheduledDate.slice(0, 10)}T00:00:00.000Z`)
+          : current.scheduledDate;
+
+        const nextStatus =
+          paid >= nextExpected
+            ? InstallmentStatus.PAID
+            : paid > 0
+              ? InstallmentStatus.PARTIAL
+              : InstallmentStatus.PENDING;
+
+        await this.prisma.debtInstallment.update({
+          where: { id: current.id },
+          data: {
+            scheduledDate: nextDate,
+            expectedAmount: nextExpected,
+            status: nextStatus,
+          },
+        });
+
+        updatedInstallmentAmounts.set(current.id, nextExpected);
+        updatedInstallmentDates.set(current.id, nextDate);
+      }
+    }
+
+    const nextCurrency = dto.currency ?? existing.currency;
+    const nextPrincipal = dto.installments?.length
+      ? this.round2(
+          existing.installments.reduce(
+            (sum, inst) =>
+              sum + (updatedInstallmentAmounts.get(inst.id) ?? Number(inst.expectedAmount)),
+            0,
+          ),
+        )
+      : Number(existing.principalAmount);
+
+    let nextUsdSnapshot = Number(existing.amountUsdSnapshot);
+    if (nextPrincipal !== Number(existing.principalAmount) || nextCurrency !== existing.currency) {
+      try {
+        const conv = await this.transactionsService.resolveHistoricalConversion(
+          nextPrincipal,
+          nextCurrency,
+          existing.startDate,
+        );
+        nextUsdSnapshot = conv.amountUsd;
+      } catch {
+        nextUsdSnapshot =
+          nextCurrency === Currency.USD || nextCurrency === Currency.USDT ? nextPrincipal : 0;
+      }
+    }
+
+    const latestInstallmentDate = existing.installments.reduce<Date | null>((max, inst) => {
+      const d = updatedInstallmentDates.get(inst.id) ?? inst.scheduledDate;
+      return !max || d > max ? d : max;
+    }, null);
+
+    const nextDueDate = dto.dueDate
+      ? new Date(`${dto.dueDate.slice(0, 10)}T00:00:00.000Z`)
+      : latestInstallmentDate ?? existing.dueDate;
+
+    const updated = await this.prisma.debtLoan.update({
+      where: { id },
+      data: {
+        ...(dto.contactId !== undefined ? { contactId: dto.contactId } : {}),
+        ...(dto.direction !== undefined ? { direction: dto.direction } : {}),
+        ...(dto.currency !== undefined ? { currency: dto.currency } : {}),
+        ...(dto.notes !== undefined ? { notes: dto.notes?.trim() || null } : {}),
+        principalAmount: nextPrincipal,
+        amountUsdSnapshot: nextUsdSnapshot,
+        dueDate: nextDueDate,
+      },
+      include: {
+        contact: true,
+        installments: { orderBy: { scheduledDate: 'asc' } },
+      },
+    });
+
+    return this.serializeDebt(updated);
   }
 
   async payInstallment(

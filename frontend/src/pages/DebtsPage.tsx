@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import { CalendarClock, Check, Plus, Trash2, X } from 'lucide-react';
+import { CalendarClock, Check, Pencil, Plus, Trash2, X } from 'lucide-react';
 import ConfirmModal from '../components/ConfirmModal';
 import MobileSheet from '../components/MobileSheet';
 import QuickDebtForm from '../components/QuickDebtForm';
@@ -16,7 +16,7 @@ import {
   useDebtScheduleQuery,
   useDebtsQuery,
 } from '../lib/queries';
-import type { Currency } from '../types';
+import type { Currency, DebtDirection, DebtLoan } from '../types';
 
 export default function DebtsPage() {
   const toast = useToast();
@@ -44,6 +44,84 @@ export default function DebtsPage() {
   const [payAmount, setPayAmount] = useState('');
   const [payAccountId, setPayAccountId] = useState('');
   const [paying, setPaying] = useState(false);
+
+  // Edit debt & schedule modal state
+  const [editingDebt, setEditingDebt] = useState<DebtLoan | null>(null);
+  const [editDirection, setEditDirection] = useState<DebtDirection>('I_OWE');
+  const [editContactId, setEditContactId] = useState('');
+  const [editCurrency, setEditCurrency] = useState<Currency>('USD');
+  const [editNotes, setEditNotes] = useState('');
+  const [editInstallments, setEditInstallments] = useState<
+    Array<{ id: string; scheduledDate: string; expectedAmount: string; paidAmount: number }>
+  >([]);
+  const [savingEdit, setSavingEdit] = useState(false);
+  const [editError, setEditError] = useState<string | null>(null);
+
+  const openEditDebt = (debt: DebtLoan) => {
+    setEditingDebt(debt);
+    setEditDirection(debt.direction);
+    setEditContactId(debt.contact.id);
+    setEditCurrency(debt.currency);
+    setEditNotes(debt.notes ?? '');
+    setEditInstallments(
+      debt.installments.map((inst) => ({
+        id: inst.id,
+        scheduledDate: inst.scheduledDate,
+        expectedAmount: String(inst.expectedAmount),
+        paidAmount: inst.paidAmount,
+      })),
+    );
+    setEditError(null);
+  };
+
+  const handleUpdateDebt = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!editingDebt) return;
+
+    const parsedInstallments = editInstallments.map((inst) => ({
+      id: inst.id,
+      scheduledDate: inst.scheduledDate,
+      expectedAmount: parseDecimal(inst.expectedAmount),
+      paidAmount: inst.paidAmount,
+    }));
+
+    for (const inst of parsedInstallments) {
+      if (!Number.isFinite(inst.expectedAmount) || inst.expectedAmount <= 0) {
+        setEditError('Cada cuota debe tener un monto válido mayor a 0.');
+        return;
+      }
+      if (inst.expectedAmount < inst.paidAmount) {
+        setEditError('El monto de una cuota no puede ser menor a lo ya pagado.');
+        return;
+      }
+    }
+
+    setEditError(null);
+    setSavingEdit(true);
+    try {
+      await apiRequest(`/debts/${editingDebt.id}`, {
+        method: 'PATCH',
+        body: JSON.stringify({
+          direction: editDirection,
+          contactId: editContactId,
+          currency: editCurrency,
+          notes: editNotes,
+          installments: parsedInstallments.map(({ id, scheduledDate, expectedAmount }) => ({
+            id,
+            scheduledDate,
+            expectedAmount,
+          })),
+        }),
+      });
+      setEditingDebt(null);
+      await invalidateAfterDebtChange(queryClient);
+      toast.success('Préstamo y agenda de pagos actualizados.');
+    } catch (err) {
+      setEditError(err instanceof Error ? err.message : 'No se pudo actualizar la deuda.');
+    } finally {
+      setSavingEdit(false);
+    }
+  };
 
   const openPayForm = (
     debtId: string,
@@ -328,13 +406,24 @@ export default function DebtsPage() {
                           de {formatMoney(debt.principalAmount, debt.currency)}
                         </p>
                       </div>
-                      <button
-                        type="button"
-                        onClick={() => setDeletingDebtId(debt.id)}
-                        className="neu-btn rounded-xl p-1.5 text-slate-500 hover:text-rose-600"
-                      >
-                        <Trash2 className="h-4 w-4" />
-                      </button>
+                      <div className="flex items-center gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => openEditDebt(debt)}
+                          title="Editar deuda y agenda"
+                          className="neu-btn rounded-xl p-1.5 text-slate-500 hover:text-slate-900 dark:hover:text-white"
+                        >
+                          <Pencil className="h-3.5 w-3.5" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setDeletingDebtId(debt.id)}
+                          title="Eliminar deuda"
+                          className="neu-btn rounded-xl p-1.5 text-slate-500 hover:text-rose-600"
+                        >
+                          <Trash2 className="h-4 w-4" />
+                        </button>
+                      </div>
                     </div>
                   </div>
 
@@ -428,20 +517,33 @@ export default function DebtsPage() {
                     </p>
                   </div>
 
-                  <button
-                    onClick={() =>
-                      openPayForm(
-                        item.debtLoanId,
-                        item.id,
-                        item.remainingAmount,
-                        item.currency,
-                        `${item.contact.name} (${item.scheduledDate})`,
-                      )
-                    }
-                    className="neu-btn-primary flex min-h-[44px] w-full items-center justify-center rounded-2xl text-xs font-semibold"
-                  >
-                    {item.direction === 'I_OWE' ? 'Registrar pago' : 'Registrar cobro'}
-                  </button>
+                  <div className="flex gap-2">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const parent = debtsRes?.data.find((d) => d.id === item.debtLoanId);
+                        if (parent) openEditDebt(parent);
+                      }}
+                      title="Editar agenda"
+                      className="neu-btn flex min-h-[44px] items-center justify-center rounded-2xl px-3.5 text-xs font-semibold text-slate-700 dark:text-slate-200"
+                    >
+                      <Pencil className="h-3.5 w-3.5" />
+                    </button>
+                    <button
+                      onClick={() =>
+                        openPayForm(
+                          item.debtLoanId,
+                          item.id,
+                          item.remainingAmount,
+                          item.currency,
+                          `${item.contact.name} (${item.scheduledDate})`,
+                        )
+                      }
+                      className="neu-btn-primary flex min-h-[44px] flex-1 items-center justify-center rounded-2xl text-xs font-semibold"
+                    >
+                      {item.direction === 'I_OWE' ? 'Registrar pago' : 'Registrar cobro'}
+                    </button>
+                  </div>
                 </div>
               ))
             )}
@@ -497,20 +599,33 @@ export default function DebtsPage() {
                         {formatMoney(item.remainingAmount, item.currency)}
                       </td>
                       <td className="px-4 py-3 text-right">
-                        <button
-                          onClick={() =>
-                            openPayForm(
-                              item.debtLoanId,
-                              item.id,
-                              item.remainingAmount,
-                              item.currency,
-                              `${item.contact.name} (${item.scheduledDate})`,
-                            )
-                          }
-                          className="neu-btn-primary rounded-xl px-3.5 py-1.5 text-xs font-semibold"
-                        >
-                          {item.direction === 'I_OWE' ? 'Registrar pago' : 'Registrar cobro'}
-                        </button>
+                        <div className="inline-flex items-center gap-2">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              const parent = debtsRes?.data.find((d) => d.id === item.debtLoanId);
+                              if (parent) openEditDebt(parent);
+                            }}
+                            title="Editar deuda y agenda"
+                            className="neu-btn rounded-xl p-1.5 text-slate-500 hover:text-slate-900 dark:hover:text-white"
+                          >
+                            <Pencil className="h-3.5 w-3.5" />
+                          </button>
+                          <button
+                            onClick={() =>
+                              openPayForm(
+                                item.debtLoanId,
+                                item.id,
+                                item.remainingAmount,
+                                item.currency,
+                                `${item.contact.name} (${item.scheduledDate})`,
+                              )
+                            }
+                            className="neu-btn-primary rounded-xl px-3.5 py-1.5 text-xs font-semibold"
+                          >
+                            {item.direction === 'I_OWE' ? 'Registrar pago' : 'Registrar cobro'}
+                          </button>
+                        </div>
                       </td>
                     </tr>
                   ))
@@ -520,6 +635,147 @@ export default function DebtsPage() {
           </div>
         </>
       )}
+      {/* Edit Debt & Schedule Modal */}
+      <ResponsiveModal
+        open={Boolean(editingDebt)}
+        title="Editar deuda y agenda"
+        subtitle={editingDebt?.contact.name}
+        onClose={() => setEditingDebt(null)}
+        maxWidthClass="md:max-w-lg"
+      >
+        <form onSubmit={handleUpdateDebt} className="space-y-4">
+          <div className="neu-inset grid grid-cols-2 rounded-2xl p-1 text-xs">
+            <button
+              type="button"
+              onClick={() => setEditDirection('I_OWE')}
+              className={`rounded-xl py-2 font-semibold transition ${
+                editDirection === 'I_OWE'
+                  ? 'neu-card-sm text-rose-600 dark:text-rose-400'
+                  : 'text-slate-500'
+              }`}
+            >
+              Yo debo
+            </button>
+            <button
+              type="button"
+              onClick={() => setEditDirection('OWED_TO_ME')}
+              className={`rounded-xl py-2 font-semibold transition ${
+                editDirection === 'OWED_TO_ME'
+                  ? 'neu-card-sm text-emerald-700 dark:text-emerald-400'
+                  : 'text-slate-500'
+              }`}
+            >
+              Me deben
+            </button>
+          </div>
+
+          <div className="grid gap-3 sm:grid-cols-2">
+            <div>
+              <label className="mb-1 block text-xs text-slate-500">Contacto</label>
+              <select
+                required
+                value={editContactId}
+                onChange={(e) => setEditContactId(e.target.value)}
+                className="neu-input h-11 w-full rounded-xl px-3 text-sm"
+              >
+                {contacts.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <label className="mb-1 block text-xs text-slate-500">Moneda</label>
+              <select
+                value={editCurrency}
+                onChange={(e) => setEditCurrency(e.target.value as Currency)}
+                className="neu-input h-11 w-full rounded-xl px-3 text-sm"
+              >
+                <option value="USD">USD ($)</option>
+                <option value="VES">VES (Bs.)</option>
+                <option value="USDT">USDT</option>
+                <option value="EUR">EUR (€)</option>
+              </select>
+            </div>
+          </div>
+
+          <div>
+            <label className="mb-1 block text-xs text-slate-500">Concepto / nota</label>
+            <input
+              type="text"
+              value={editNotes}
+              onChange={(e) => setEditNotes(e.target.value)}
+              placeholder="Ej. Préstamo personal, cuota equipo..."
+              className="neu-input h-11 w-full rounded-xl px-3.5 text-sm"
+            />
+          </div>
+
+          <div className="space-y-2">
+            <p className="text-xs font-semibold text-slate-700 dark:text-slate-200">
+              Agenda de cuotas ({editInstallments.length})
+            </p>
+            <div className="max-h-56 space-y-2 overflow-y-auto pr-1">
+              {editInstallments.map((inst, idx) => {
+                const isFullyPaid =
+                  inst.paidAmount > 0 && inst.paidAmount >= parseDecimal(inst.expectedAmount);
+                return (
+                  <div
+                    key={inst.id}
+                    className="neu-inset-sm grid grid-cols-12 items-center gap-2 rounded-2xl p-2.5 text-xs"
+                  >
+                    <span className="col-span-2 font-semibold text-slate-600 dark:text-slate-300">
+                      #{idx + 1}
+                    </span>
+                    <input
+                      type="date"
+                      required
+                      disabled={isFullyPaid}
+                      value={inst.scheduledDate}
+                      onChange={(e) =>
+                        setEditInstallments((prev) =>
+                          prev.map((row) =>
+                            row.id === inst.id ? { ...row, scheduledDate: e.target.value } : row,
+                          ),
+                        )
+                      }
+                      className="neu-input col-span-5 h-9 rounded-xl px-2 text-xs disabled:opacity-50"
+                    />
+                    <input
+                      type="text"
+                      inputMode="decimal"
+                      required
+                      disabled={isFullyPaid}
+                      value={inst.expectedAmount}
+                      onChange={(e) =>
+                        setEditInstallments((prev) =>
+                          prev.map((row) =>
+                            row.id === inst.id
+                              ? { ...row, expectedAmount: sanitizeDecimalInput(e.target.value) }
+                              : row,
+                          ),
+                        )
+                      }
+                      className="neu-input tabular-nums col-span-5 h-9 rounded-xl px-2.5 text-right text-xs font-semibold disabled:opacity-50"
+                    />
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+
+          {editError && <p className="text-xs text-rose-600 dark:text-rose-400">{editError}</p>}
+
+          <button
+            type="submit"
+            disabled={savingEdit}
+            className="neu-btn-primary flex min-h-[48px] w-full items-center justify-center rounded-2xl text-sm font-semibold disabled:opacity-60"
+          >
+            {savingEdit ? 'Guardando...' : 'Guardar cambios'}
+          </button>
+        </form>
+      </ResponsiveModal>
+
       <ConfirmModal
         open={Boolean(deletingDebtId)}
         title="¿Eliminar préstamo o deuda?"

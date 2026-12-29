@@ -234,4 +234,69 @@ describe('DebtsService', () => {
       BadRequestException,
     );
   });
+
+  it('updates a debt and reschedules its installment dates and amounts', async () => {
+    const baseDebt = {
+      id: 'debt-1',
+      userId: 'u-1',
+      contactId: 'c-1',
+      direction: DebtDirection.I_OWE,
+      principalAmount: '100.00',
+      currency: Currency.USD,
+      amountUsdSnapshot: '100.00',
+      status: DebtStatus.ACTIVE,
+      startDate: new Date('2026-12-01T00:00:00.000Z'),
+      dueDate: new Date('2027-01-01T00:00:00.000Z'),
+      notes: 'Vieja nota',
+      contact: { id: 'c-1', name: 'Luis', type: 'PERSON' },
+      installments: [
+        {
+          id: 'inst-1',
+          scheduledDate: new Date('2027-01-01T00:00:00.000Z'),
+          expectedAmount: '100.00',
+          paidAmount: '0.00',
+          status: InstallmentStatus.PENDING,
+          transactionId: null,
+        },
+      ],
+    };
+
+    prisma.debtLoan.findFirst.mockResolvedValue(baseDebt);
+    prisma.debtInstallment.update.mockResolvedValue({});
+    transactionsService.resolveHistoricalConversion.mockResolvedValue({
+      exchangeRateUsed: 50,
+      rateSource: RateSource.BCV_USD,
+      amountUsd: 120,
+      amountVes: 6000,
+    });
+    prisma.debtLoan.update.mockResolvedValue({
+      ...baseDebt,
+      principalAmount: '120.00',
+      amountUsdSnapshot: '120.00',
+      notes: 'Nota actualizada',
+      dueDate: new Date('2027-02-10T00:00:00.000Z'),
+      installments: [
+        {
+          ...baseDebt.installments[0],
+          scheduledDate: new Date('2027-02-10T00:00:00.000Z'),
+          expectedAmount: '120.00',
+        },
+      ],
+    });
+
+    const result = await service.update('u-1', 'debt-1', {
+      notes: 'Nota actualizada',
+      installments: [{ id: 'inst-1', scheduledDate: '2027-02-10', expectedAmount: 120 }],
+    });
+
+    expect(prisma.debtInstallment.update).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { id: 'inst-1' },
+        data: expect.objectContaining({ expectedAmount: 120 }),
+      }),
+    );
+    expect(result.principalAmount).toBe(120);
+    expect(result.notes).toBe('Nota actualizada');
+    expect(result.installments[0].scheduledDate).toBe('2027-02-10');
+  });
 });

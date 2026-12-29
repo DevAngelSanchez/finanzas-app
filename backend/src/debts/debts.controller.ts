@@ -1,4 +1,4 @@
-import { Body, Controller, Delete, Get, Param, Post, Query, UseGuards } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Param, Patch, Post, Query, UseGuards } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiQuery, ApiTags } from '@nestjs/swagger';
 import { DebtDirection, DebtStatus } from '@prisma/client';
 import { AuthUser, CurrentUser } from '../auth/decorators/current-user.decorator';
@@ -6,6 +6,7 @@ import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { DebtsService } from './debts.service';
 import { CreateDebtDto } from './dto/create-debt.dto';
 import { PayInstallmentDto } from './dto/pay-installment.dto';
+import { UpdateDebtDto } from './dto/update-debt.dto';
 
 @ApiTags('Debts & Loans (Agenda)')
 @ApiBearerAuth()
@@ -36,6 +37,16 @@ export class DebtsController {
   @ApiOperation({ summary: 'Registrar un préstamo o deuda con cuotas agendadas' })
   create(@CurrentUser() user: AuthUser, @Body() dto: CreateDebtDto) {
     return this.debtsService.create(user.userId, dto);
+  }
+
+  @Patch(':id')
+  @ApiOperation({ summary: 'Editar un préstamo, deuda y las fechas/montos de su agenda de pagos' })
+  update(
+    @CurrentUser() user: AuthUser,
+    @Param('id') id: string,
+    @Body() dto: UpdateDebtDto,
+  ) {
+    return this.debtsService.update(user.userId, id, dto);
   }
 
   @Post(':id/installments/:installmentId/pay')

@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import { ChevronRight, Plus, Trash2 } from 'lucide-react';
+import { ChevronRight, Pencil, Plus, Trash2 } from 'lucide-react';
 import ConfirmModal from '../components/ConfirmModal';
 import MobileSheet from '../components/MobileSheet';
 import ResponsiveModal from '../components/ResponsiveModal';
@@ -45,6 +45,17 @@ export default function AccountsPage() {
   const [selectedTx, setSelectedTx] = useState<Transaction | null>(null);
   const [deletingAccount, setDeletingAccount] = useState<Account | null>(null);
 
+  // Edit account modal state
+  const [editingAccount, setEditingAccount] = useState<Account | null>(null);
+  const [editName, setEditName] = useState('');
+  const [editType, setEditType] = useState<AccountType>('BANK');
+  const [editCurrency, setEditCurrency] = useState<Currency>('VES');
+  const [editInitialBalance, setEditInitialBalance] = useState('0');
+  const [editBankCode, setEditBankCode] = useState('');
+  const [editAccountLast4, setEditAccountLast4] = useState('');
+  const [savingEdit, setSavingEdit] = useState(false);
+  const [editError, setEditError] = useState<string | null>(null);
+
   const openAccountDetail = async (acc: Account) => {
     setSelectedAccount(acc);
     setLoadingAccountDetail(true);
@@ -88,6 +99,53 @@ export default function AccountsPage() {
       setError(err instanceof Error ? err.message : 'No se pudo crear la cuenta.');
     } finally {
       setSaving(false);
+    }
+  };
+
+  const openEditModal = (acc: Account) => {
+    setEditingAccount(acc);
+    setEditName(acc.name);
+    setEditType(acc.type);
+    setEditCurrency(acc.currency);
+    setEditInitialBalance(String(acc.initialBalance));
+    setEditBankCode(acc.bankCode ?? '');
+    setEditAccountLast4(acc.accountLast4 ?? '');
+    setEditError(null);
+  };
+
+  const handleUpdate = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!editingAccount) return;
+    setEditError(null);
+    setSavingEdit(true);
+    try {
+      const selectedBank = findBankByCode(editBankCode);
+      const updated = await apiRequest<Account>(`/accounts/${editingAccount.id}`, {
+        method: 'PATCH',
+        body: JSON.stringify({
+          name: editName,
+          type: editType,
+          currency: editCurrency,
+          initialBalance: parseDecimal(editInitialBalance) || 0,
+          bankCode: editType === 'BANK' || editType === 'CARD' ? editBankCode || '' : '',
+          bankName:
+            editType === 'BANK' || editType === 'CARD' ? selectedBank?.name || '' : '',
+          accountLast4:
+            editType === 'BANK' || editType === 'CARD'
+              ? editAccountLast4.replace(/\D/g, '').slice(-4)
+              : '',
+        }),
+      });
+      setEditingAccount(null);
+      if (selectedAccount?.id === updated.id) {
+        setSelectedAccount(updated);
+      }
+      await invalidateAfterAccountChange(queryClient);
+      toast.success('Cuenta actualizada correctamente.');
+    } catch (err) {
+      setEditError(err instanceof Error ? err.message : 'No se pudo actualizar la cuenta.');
+    } finally {
+      setSavingEdit(false);
     }
   };
 
@@ -424,17 +482,30 @@ export default function AccountsPage() {
                   </p>
                 )}
               </div>
-              <button
-                type="button"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  setDeletingAccount(acc);
-                }}
-                title="Eliminar cuenta"
-                className="neu-btn rounded-xl p-1.5 text-slate-500 hover:text-rose-600"
-              >
-                <Trash2 className="h-4 w-4" />
-              </button>
+              <div className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    openEditModal(acc);
+                  }}
+                  title="Editar cuenta"
+                  className="neu-btn rounded-xl p-1.5 text-slate-500 hover:text-slate-900 dark:hover:text-white"
+                >
+                  <Pencil className="h-3.5 w-3.5" />
+                </button>
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setDeletingAccount(acc);
+                  }}
+                  title="Eliminar cuenta"
+                  className="neu-btn rounded-xl p-1.5 text-slate-500 hover:text-rose-600"
+                >
+                  <Trash2 className="h-4 w-4" />
+                </button>
+              </div>
             </div>
 
             <div className="mt-4 flex items-baseline justify-between border-t neu-divider pt-3">
@@ -459,7 +530,128 @@ export default function AccountsPage() {
         }
         onClose={() => setSelectedAccount(null)}
       >
+        {selectedAccount && (
+          <div className="mb-3 flex justify-end">
+            <button
+              type="button"
+              onClick={() => openEditModal(selectedAccount)}
+              className="neu-btn inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-semibold text-slate-700 dark:text-slate-200"
+            >
+              <Pencil className="h-3.5 w-3.5" />
+              Editar cuenta
+            </button>
+          </div>
+        )}
         {accountDetailContent}
+      </ResponsiveModal>
+
+      {/* Edit Account Modal */}
+      <ResponsiveModal
+        open={Boolean(editingAccount)}
+        title="Editar cuenta"
+        subtitle={editingAccount?.name}
+        onClose={() => setEditingAccount(null)}
+        maxWidthClass="md:max-w-md"
+      >
+        <form onSubmit={handleUpdate} className="space-y-3.5">
+          <div>
+            <label className="mb-1 block text-xs text-slate-500">Nombre de la cuenta</label>
+            <input
+              type="text"
+              required
+              minLength={2}
+              value={editName}
+              onChange={(e) => setEditName(e.target.value)}
+              className="neu-input h-11 w-full rounded-xl px-3.5 text-base"
+            />
+          </div>
+
+          <div className="grid grid-cols-2 gap-2.5">
+            <div>
+              <label className="mb-1 block text-xs text-slate-500">Tipo</label>
+              <select
+                value={editType}
+                onChange={(e) => setEditType(e.target.value as AccountType)}
+                className="neu-input h-11 w-full rounded-xl px-3 text-sm"
+              >
+                <option value="CASH">Efectivo</option>
+                <option value="BANK">Banco</option>
+                <option value="WALLET">Billetera</option>
+                <option value="CARD">Tarjeta</option>
+              </select>
+            </div>
+            <div>
+              <label className="mb-1 block text-xs text-slate-500">Moneda</label>
+              <select
+                value={editCurrency}
+                onChange={(e) => setEditCurrency(e.target.value as Currency)}
+                className="neu-input h-11 w-full rounded-xl px-3 text-sm"
+              >
+                <option value="USD">USD ($)</option>
+                <option value="VES">VES (Bs.)</option>
+                <option value="USDT">USDT</option>
+                <option value="EUR">EUR (€)</option>
+              </select>
+            </div>
+          </div>
+
+          {(editType === 'BANK' || editType === 'CARD') && (
+            <div className="space-y-2.5">
+              <div>
+                <label className="mb-1 block text-xs text-slate-500">Banco en Venezuela</label>
+                <select
+                  value={editBankCode}
+                  onChange={(e) => setEditBankCode(e.target.value)}
+                  className="neu-input h-11 w-full rounded-xl px-3 text-sm"
+                >
+                  <option value="">Sin especificar</option>
+                  {VENEZUELAN_BANKS.map((b) => (
+                    <option key={b.code} value={b.code}>
+                      {b.code} — {b.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label className="mb-1 block text-xs text-slate-500">
+                  Últimos 4 dígitos (para auto-detectar Pago Móvil)
+                </label>
+                <input
+                  type="text"
+                  inputMode="numeric"
+                  maxLength={4}
+                  value={editAccountLast4}
+                  onChange={(e) =>
+                    setEditAccountLast4(e.target.value.replace(/\D/g, '').slice(0, 4))
+                  }
+                  placeholder="Ej. 9385"
+                  className="neu-input h-11 w-full rounded-xl px-3.5 text-base"
+                />
+              </div>
+            </div>
+          )}
+
+          <div>
+            <label className="mb-1 block text-xs text-slate-500">Saldo inicial</label>
+            <input
+              type="text"
+              inputMode="decimal"
+              value={editInitialBalance}
+              onChange={(e) => setEditInitialBalance(sanitizeDecimalInput(e.target.value))}
+              className="neu-input h-11 w-full rounded-xl px-3.5 text-base"
+            />
+          </div>
+
+          {editError && <p className="text-xs text-rose-600 dark:text-rose-400">{editError}</p>}
+
+          <button
+            type="submit"
+            disabled={savingEdit}
+            className="neu-btn-primary flex min-h-[48px] w-full items-center justify-center rounded-2xl text-sm font-semibold disabled:opacity-60"
+          >
+            {savingEdit ? 'Guardando...' : 'Guardar cambios'}
+          </button>
+        </form>
       </ResponsiveModal>
 
       <TransactionDetailModal
