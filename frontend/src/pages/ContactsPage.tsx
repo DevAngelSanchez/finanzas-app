@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { Building2, Plus, Search, Trash2, User, X } from 'lucide-react';
+import MobileSheet from '../components/MobileSheet';
 import { apiRequest } from '../lib/api';
 import { formatMoney } from '../lib/currency';
 import type { Contact, ContactDetail, ContactType } from '../types';
@@ -88,7 +89,7 @@ export default function ContactsPage() {
         </div>
         <button
           type="button"
-          onClick={() => setMobileCreateOpen((v) => !v)}
+          onClick={() => setMobileCreateOpen(true)}
           className="neu-btn-primary flex h-10 items-center gap-1 rounded-xl px-3.5 text-xs font-semibold"
         >
           <Plus className="h-4 w-4" />
@@ -96,11 +97,10 @@ export default function ContactsPage() {
         </button>
       </div>
 
+      {/* Desktop Form */}
       <form
         onSubmit={handleCreate}
-        className={`${
-          mobileCreateOpen ? 'grid' : 'hidden md:grid'
-        } neu-card gap-3 rounded-3xl p-5 sm:grid-cols-2 lg:grid-cols-6`}
+        className="neu-card hidden gap-3 rounded-3xl p-5 md:grid lg:grid-cols-6"
       >
         <input
           type="text"
@@ -109,7 +109,7 @@ export default function ContactsPage() {
           value={name}
           onChange={(e) => setName(e.target.value)}
           placeholder="Nombre o empresa (ej. Farmatodo)"
-          className="neu-input h-10 rounded-xl px-3 text-sm sm:col-span-2"
+          className="neu-input h-10 rounded-xl px-3 text-sm lg:col-span-2"
         />
         <select
           value={type}
@@ -141,11 +141,59 @@ export default function ContactsPage() {
           Agregar
         </button>
         {error && (
-          <p className="text-xs text-rose-600 dark:text-rose-400 sm:col-span-2 lg:col-span-6">
-            {error}
-          </p>
+          <p className="text-xs text-rose-600 dark:text-rose-400 lg:col-span-6">{error}</p>
         )}
       </form>
+
+      {/* Mobile Bottom Sheet Form */}
+      <MobileSheet
+        open={mobileCreateOpen}
+        title="Nuevo contacto"
+        subtitle="Persona o empresa / comercio"
+        onClose={() => setMobileCreateOpen(false)}
+      >
+        <form onSubmit={handleCreate} className="space-y-3.5">
+          <input
+            type="text"
+            required
+            minLength={2}
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            placeholder="Nombre o empresa (ej. Farmatodo)"
+            className="neu-input h-11 w-full rounded-xl px-3.5 text-base"
+          />
+          <select
+            value={type}
+            onChange={(e) => setType(e.target.value as ContactType)}
+            className="neu-input h-11 w-full rounded-xl px-3 text-sm"
+          >
+            <option value="COMPANY">Empresa / Comercio</option>
+            <option value="PERSON">Persona</option>
+          </select>
+          <input
+            type="text"
+            value={phone}
+            onChange={(e) => setPhone(e.target.value)}
+            placeholder="Teléfono (opcional)"
+            className="neu-input h-11 w-full rounded-xl px-3.5 text-base"
+          />
+          <input
+            type="text"
+            value={notes}
+            onChange={(e) => setNotes(e.target.value)}
+            placeholder="Nota / RIF (opcional)"
+            className="neu-input h-11 w-full rounded-xl px-3.5 text-base"
+          />
+          {error && <p className="text-xs text-rose-600 dark:text-rose-400">{error}</p>}
+          <button
+            type="submit"
+            className="neu-btn-primary flex min-h-[48px] w-full items-center justify-center gap-1.5 rounded-2xl text-sm font-semibold"
+          >
+            <Plus className="h-4 w-4" />
+            Agregar contacto
+          </button>
+        </form>
+      </MobileSheet>
 
       <div className="flex flex-wrap items-center gap-3">
         <div className="relative hidden min-w-[240px] flex-1 md:block">

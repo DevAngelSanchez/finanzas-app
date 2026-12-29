@@ -1,11 +1,13 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { Plus, Trash2 } from 'lucide-react';
+import MobileSheet from '../components/MobileSheet';
 import { apiRequest } from '../lib/api';
 import type { Category, CategoryType } from '../types';
 
 export default function CategoriesPage() {
   const [categories, setCategories] = useState<Category[]>([]);
   const [filter, setFilter] = useState<CategoryType>('EXPENSE');
+  const [mobileCreateOpen, setMobileCreateOpen] = useState(false);
   const [name, setName] = useState('');
   const [color, setColor] = useState('#475569');
   const [error, setError] = useState<string | null>(null);
@@ -28,6 +30,7 @@ export default function CategoriesPage() {
         body: JSON.stringify({ name, type: filter, color }),
       });
       setName('');
+      setMobileCreateOpen(false);
       await loadCategories();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'No se pudo crear la categoría.');
@@ -43,7 +46,7 @@ export default function CategoriesPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-4">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="hidden md:block">
           <h1 className="text-xl font-bold text-slate-800 dark:text-white">Categorías</h1>
           <p className="text-sm text-slate-500 dark:text-slate-400">
@@ -51,31 +54,46 @@ export default function CategoriesPage() {
           </p>
         </div>
 
-        <div className="neu-inset inline-flex rounded-2xl p-1 text-sm">
+        <div className="flex w-full items-center justify-between gap-2.5 md:w-auto">
+          <div className="neu-inset grid flex-1 grid-cols-2 rounded-2xl p-1 text-sm md:inline-flex md:flex-none">
+            <button
+              onClick={() => setFilter('EXPENSE')}
+              className={`rounded-xl px-5 py-1.5 font-semibold transition ${
+                filter === 'EXPENSE'
+                  ? 'neu-card-sm text-slate-900 dark:text-white'
+                  : 'text-slate-500'
+              }`}
+            >
+              Gastos
+            </button>
+            <button
+              onClick={() => setFilter('INCOME')}
+              className={`rounded-xl px-5 py-1.5 font-semibold transition ${
+                filter === 'INCOME'
+                  ? 'neu-card-sm text-slate-900 dark:text-white'
+                  : 'text-slate-500'
+              }`}
+            >
+              Ingresos
+            </button>
+          </div>
+
           <button
-            onClick={() => setFilter('EXPENSE')}
-            className={`rounded-xl px-5 py-1.5 font-semibold transition ${
-              filter === 'EXPENSE'
-                ? 'neu-card-sm text-slate-900 dark:text-white'
-                : 'text-slate-500'
-            }`}
+            type="button"
+            onClick={() => setMobileCreateOpen(true)}
+            className="neu-btn-primary inline-flex h-10 shrink-0 items-center gap-1 rounded-xl px-3.5 text-xs font-semibold md:hidden"
           >
-            Gastos
-          </button>
-          <button
-            onClick={() => setFilter('INCOME')}
-            className={`rounded-xl px-5 py-1.5 font-semibold transition ${
-              filter === 'INCOME'
-                ? 'neu-card-sm text-slate-900 dark:text-white'
-                : 'text-slate-500'
-            }`}
-          >
-            Ingresos
+            <Plus className="h-4 w-4" />
+            Nueva
           </button>
         </div>
       </div>
 
-      <form onSubmit={handleCreate} className="neu-card flex flex-wrap items-center gap-3 rounded-3xl p-4">
+      {/* Desktop Form */}
+      <form
+        onSubmit={handleCreate}
+        className="neu-card hidden flex-wrap items-center gap-3 rounded-3xl p-4 md:flex"
+      >
         <input
           type="text"
           required
@@ -100,6 +118,43 @@ export default function CategoriesPage() {
         </button>
         {error && <p className="w-full text-xs text-rose-600 dark:text-rose-400">{error}</p>}
       </form>
+
+      {/* Mobile Bottom Sheet Form */}
+      <MobileSheet
+        open={mobileCreateOpen}
+        title={`Nueva categoría de ${filter === 'EXPENSE' ? 'gasto' : 'ingreso'}`}
+        onClose={() => setMobileCreateOpen(false)}
+      >
+        <form onSubmit={handleCreate} className="space-y-3.5">
+          <div className="flex items-center gap-3">
+            <input
+              type="text"
+              required
+              minLength={2}
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              placeholder="Ej. Supermercado, Gimnasio..."
+              className="neu-input h-11 flex-1 rounded-xl px-3.5 text-base"
+            />
+            <input
+              type="color"
+              value={color}
+              onChange={(e) => setColor(e.target.value)}
+              className="neu-inset-sm h-11 w-12 cursor-pointer rounded-xl p-1"
+            />
+          </div>
+
+          {error && <p className="text-xs text-rose-600 dark:text-rose-400">{error}</p>}
+
+          <button
+            type="submit"
+            className="neu-btn-primary flex min-h-[48px] w-full items-center justify-center gap-1.5 rounded-2xl text-sm font-semibold"
+          >
+            <Plus className="h-4 w-4" />
+            Agregar categoría
+          </button>
+        </form>
+      </MobileSheet>
 
       <div className="grid gap-3.5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
         {visible.map((cat) => (

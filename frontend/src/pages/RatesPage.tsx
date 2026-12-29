@@ -1,5 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { Plus, RefreshCw } from 'lucide-react';
+import MobileSheet from '../components/MobileSheet';
 import { apiRequest } from '../lib/api';
 import type { Currency, ExchangeRate, RateSource } from '../types';
 
@@ -85,7 +86,7 @@ export default function RatesPage() {
 
           <button
             type="button"
-            onClick={() => setMobileManualOpen((v) => !v)}
+            onClick={() => setMobileManualOpen(true)}
             className="neu-btn inline-flex h-11 items-center gap-1 rounded-2xl px-4 text-xs font-semibold text-slate-700 dark:text-slate-200 md:hidden"
           >
             <Plus className="h-4 w-4" />
@@ -100,11 +101,10 @@ export default function RatesPage() {
         </div>
       )}
 
+      {/* Desktop Form */}
       <form
         onSubmit={handleManual}
-        className={`${
-          mobileManualOpen ? 'grid' : 'hidden md:grid'
-        } neu-card gap-3 rounded-3xl p-5 sm:grid-cols-2 lg:grid-cols-5`}
+        className="neu-card hidden gap-3 rounded-3xl p-5 md:grid lg:grid-cols-5"
       >
         <input
           type="date"
@@ -151,6 +151,63 @@ export default function RatesPage() {
           Guardar tasa
         </button>
       </form>
+
+      {/* Mobile Bottom Sheet Form */}
+      <MobileSheet
+        open={mobileManualOpen}
+        title="Registrar tasa manual"
+        subtitle="Útil para tasas personalizadas o fechas históricas"
+        onClose={() => setMobileManualOpen(false)}
+      >
+        <form onSubmit={handleManual} className="space-y-3.5">
+          <input
+            type="date"
+            required
+            value={rateDate}
+            onChange={(e) => setRateDate(e.target.value)}
+            className="neu-input h-11 w-full rounded-xl px-3.5 text-base"
+          />
+          <div className="grid grid-cols-2 gap-2.5">
+            <select
+              value={baseCurrency}
+              onChange={(e) => setBaseCurrency(e.target.value as Currency)}
+              className="neu-input h-11 rounded-xl px-3 text-sm"
+            >
+              <option value="USD">USD → VES</option>
+              <option value="EUR">EUR → VES</option>
+              <option value="USDT">USDT → VES</option>
+            </select>
+            <select
+              value={source}
+              onChange={(e) => setSource(e.target.value as RateSource)}
+              className="neu-input h-11 rounded-xl px-3 text-sm"
+            >
+              <option value="MANUAL">Manual</option>
+              <option value="BCV_USD">BCV USD</option>
+              <option value="BCV_EUR">BCV EUR</option>
+              <option value="USDT_REF">Ref. USDT</option>
+            </select>
+          </div>
+          <input
+            type="number"
+            inputMode="decimal"
+            step="0.0001"
+            min="0.0001"
+            required
+            value={rate}
+            onChange={(e) => setRate(e.target.value)}
+            placeholder="Tasa en Bs."
+            className="neu-input h-11 w-full rounded-xl px-3.5 text-base"
+          />
+          <button
+            type="submit"
+            className="neu-btn-primary flex min-h-[48px] w-full items-center justify-center gap-1.5 rounded-2xl text-sm font-semibold"
+          >
+            <Plus className="h-4 w-4" />
+            Guardar tasa
+          </button>
+        </form>
+      </MobileSheet>
 
       {/* Mobile Rates List */}
       <div className="space-y-3 md:hidden">
