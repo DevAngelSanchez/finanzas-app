@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { ChevronRight, Plus, Trash2, X } from 'lucide-react';
 import MobileSheet from '../components/MobileSheet';
+import TransactionDetailModal from '../components/TransactionDetailModal';
 import { apiRequest } from '../lib/api';
 import { formatMoney } from '../lib/currency';
 import type { Category, CategoryType, Transaction, TransactionsResponse } from '../types';
@@ -19,6 +20,7 @@ export default function CategoriesPage() {
   const [selectedCategory, setSelectedCategory] = useState<Category | null>(null);
   const [categoryTxs, setCategoryTxs] = useState<Transaction[]>([]);
   const [loadingDetail, setLoadingDetail] = useState(false);
+  const [selectedTx, setSelectedTx] = useState<Transaction | null>(null);
 
   const loadCategories = useCallback(async () => {
     const data = await apiRequest<Category[]>('/categories');
@@ -75,9 +77,79 @@ export default function CategoriesPage() {
     await loadCategories();
   };
 
+  const handleDeleteTx = async (id: string) => {
+    await apiRequest(`/transactions/${id}`, { method: 'DELETE' });
+    setSelectedTx(null);
+    if (selectedCategory) {
+      await openCategoryDetail(selectedCategory);
+    }
+  };
+
   const visible = categories.filter((c) => c.type === filter);
   const detailTotalUsd = categoryTxs.reduce((acc, tx) => acc + tx.amountUsd, 0);
   const detailTotalVes = categoryTxs.reduce((acc, tx) => acc + tx.amountVes, 0);
+
+  const detailContent = (
+    <div className="space-y-4">
+      <div className="neu-inset tabular-nums grid grid-cols-2 gap-3 rounded-2xl p-3.5 text-xs">
+        <div>
+          <p className="text-slate-500">Total USD</p>
+          <p className="text-base font-bold text-slate-900 dark:text-white">
+            {formatMoney(detailTotalUsd, 'USD')}
+          </p>
+        </div>
+        <div className="text-right">
+          <p className="text-slate-500">Total Bs.</p>
+          <p className="text-base font-bold text-slate-900 dark:text-white">
+            {formatMoney(detailTotalVes, 'VES')}
+          </p>
+        </div>
+      </div>
+
+      <div className="max-h-[52vh] space-y-2 overflow-y-auto pr-1">
+        {loadingDetail ? (
+          <p className="py-6 text-center text-xs text-slate-500">Cargando movimientos...</p>
+        ) : categoryTxs.length === 0 ? (
+          <p className="neu-inset-sm rounded-2xl py-8 text-center text-xs text-slate-500">
+            Aún no hay movimientos registrados en esta categoría.
+          </p>
+        ) : (
+          categoryTxs.map((tx) => (
+            <button
+              key={tx.id}
+              type="button"
+              onClick={() => setSelectedTx(tx)}
+              className="neu-card-sm flex w-full cursor-pointer items-center justify-between gap-2 rounded-2xl px-3.5 py-2.5 text-left text-xs transition hover:-translate-y-0.5 active:scale-[0.99]"
+            >
+              <div className="min-w-0">
+                <p className="truncate font-semibold text-slate-800 dark:text-slate-100">
+                  {tx.description || (tx.type === 'INCOME' ? 'Ingreso' : 'Gasto')}
+                </p>
+                <p className="truncate text-[11px] text-slate-500">
+                  {tx.transactionDate.slice(0, 10)}
+                  {tx.account ? ` · ${tx.type === 'INCOME' ? 'En' : 'De'} ${tx.account.name}` : ''}
+                  {tx.contact ? ` · ${tx.contact.name}` : ''}
+                </p>
+              </div>
+              <div className="tabular-nums shrink-0 text-right">
+                <p
+                  className={`font-bold ${
+                    tx.type === 'INCOME'
+                      ? 'text-emerald-700 dark:text-emerald-400'
+                      : 'text-slate-900 dark:text-white'
+                  }`}
+                >
+                  {tx.type === 'INCOME' ? '+' : '-'}
+                  {formatMoney(tx.amountUsd, 'USD')}
+                </p>
+                <p className="text-[10px] text-slate-500">{formatMoney(tx.amountVes, 'VES')}</p>
+              </div>
+            </button>
+          ))
+        )}
+      </div>
+    </div>
+  );
 
   return (
     <div className="space-y-6">
@@ -191,21 +263,18 @@ export default function CategoriesPage() {
         </form>
       </MobileSheet>
 
-      <div className="grid gap-6 lg:grid-cols-3">
-        <div
-          className={
-            selectedCategory
-              ? 'grid gap-3.5 sm:grid-cols-2 lg:col-span-2'
-              : 'grid gap-3.5 sm:grid-cols-2 lg:col-span-3 lg:grid-cols-3 xl:grid-cols-4'
-          }
-        >
-          {visible.map((cat) => (
-            <div
-              key={cat.id}
+      <div className="grid gap-3.5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+        {visible.map((cat) => (
+          <div
+            key={cat.id}
+            className={`flex items-center justify-between gap-2 rounded-2xl px-4 py-3.5 transition ${
+              selectedCategory?.id === cat.id ? 'neu-inset' : 'neu-card-sm hover:-translate-y-0.5'
+            }`}
+          >
+            <button
+              type="button"
               onClick={() => void openCategoryDetail(cat)}
-              className={`flex cursor-pointer items-center justify-between rounded-2xl px-4 py-3.5 transition ${
-                selectedCategory?.id === cat.id ? 'neu-inset' : 'neu-card-sm hover:-translate-y-0.5'
-              }`}
+              className="flex min-w-0 flex-1 cursor-pointer items-center justify-between gap-3 text-left"
             >
               <div className="flex min-w-0 items-center gap-3">
                 <span
@@ -216,26 +285,31 @@ export default function CategoriesPage() {
                   {cat.name}
                 </span>
               </div>
-              <div className="flex items-center gap-1.5">
-                <ChevronRight className="h-4 w-4 text-slate-400" />
-                <button
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    void handleDelete(cat.id);
-                  }}
-                  className="neu-btn rounded-xl p-1.5 text-slate-500 hover:text-rose-600"
-                >
-                  <Trash2 className="h-3.5 w-3.5" />
-                </button>
-              </div>
-            </div>
-          ))}
-        </div>
+              <ChevronRight className="h-4 w-4 shrink-0 text-slate-400" />
+            </button>
+            <button
+              type="button"
+              onClick={() => void handleDelete(cat.id)}
+              aria-label={`Eliminar ${cat.name}`}
+              className="neu-btn shrink-0 rounded-xl p-1.5 text-slate-500 hover:text-rose-600"
+            >
+              <Trash2 className="h-3.5 w-3.5" />
+            </button>
+          </div>
+        ))}
+      </div>
 
-        {/* Desktop Detailed Category Drawer */}
-        {selectedCategory && (
-          <aside className="neu-card hidden space-y-4 rounded-3xl p-5 lg:block">
-            <div className="flex items-start justify-between gap-2 border-b neu-divider pb-3">
+      {/* Desktop Detailed Category Modal */}
+      {selectedCategory && (
+        <div
+          className="fixed inset-0 z-40 hidden items-center justify-center bg-slate-900/45 p-4 backdrop-blur-[2px] md:flex"
+          onClick={() => setSelectedCategory(null)}
+        >
+          <div
+            className="neu-card neu-modal-enter max-h-[88vh] w-full max-w-lg overflow-y-auto rounded-3xl p-6"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="mb-4 flex items-start justify-between gap-2 border-b neu-divider pb-3">
               <div className="flex items-center gap-2.5">
                 <span
                   className="h-3.5 w-3.5 rounded-full"
@@ -246,69 +320,23 @@ export default function CategoriesPage() {
                     {selectedCategory.name}
                   </h2>
                   <p className="text-xs text-slate-500">
-                    {categoryTxs.length} movimientos registrados
+                    {categoryTxs.length} movimientos asociados
                   </p>
                 </div>
               </div>
               <button
+                type="button"
                 onClick={() => setSelectedCategory(null)}
+                aria-label="Cerrar"
                 className="neu-btn rounded-full p-1.5 text-slate-500"
               >
                 <X className="h-4 w-4" />
               </button>
             </div>
-
-            <div className="neu-inset tabular-nums grid grid-cols-2 gap-3 rounded-2xl p-3.5 text-xs">
-              <div>
-                <p className="text-slate-500">Total USD</p>
-                <p className="text-base font-bold text-slate-900 dark:text-white">
-                  {formatMoney(detailTotalUsd, 'USD')}
-                </p>
-              </div>
-              <div className="text-right">
-                <p className="text-slate-500">Total Bs.</p>
-                <p className="text-base font-bold text-slate-900 dark:text-white">
-                  {formatMoney(detailTotalVes, 'VES')}
-                </p>
-              </div>
-            </div>
-
-            <div className="max-h-[420px] space-y-2 overflow-y-auto pr-1">
-              {loadingDetail ? (
-                <p className="py-6 text-center text-xs text-slate-500">Cargando movimientos...</p>
-              ) : categoryTxs.length === 0 ? (
-                <p className="py-6 text-center text-xs text-slate-500">
-                  Aún no hay movimientos en esta categoría.
-                </p>
-              ) : (
-                categoryTxs.map((tx) => (
-                  <div
-                    key={tx.id}
-                    className="neu-card-sm flex items-center justify-between gap-2 rounded-2xl px-3.5 py-2.5 text-xs"
-                  >
-                    <div className="min-w-0">
-                      <p className="truncate font-semibold text-slate-800 dark:text-slate-100">
-                        {tx.description || (tx.type === 'INCOME' ? 'Ingreso' : 'Gasto')}
-                      </p>
-                      <p className="truncate text-[11px] text-slate-500">
-                        {tx.transactionDate.slice(0, 10)}
-                        {tx.account ? ` · De ${tx.account.name}` : ''}
-                        {tx.contact ? ` · ${tx.contact.name}` : ''}
-                      </p>
-                    </div>
-                    <div className="tabular-nums shrink-0 text-right">
-                      <p className="font-bold text-slate-900 dark:text-white">
-                        {formatMoney(tx.amountUsd, 'USD')}
-                      </p>
-                      <p className="text-[10px] text-slate-500">{formatMoney(tx.amountVes, 'VES')}</p>
-                    </div>
-                  </div>
-                ))
-              )}
-            </div>
-          </aside>
-        )}
-      </div>
+            {detailContent}
+          </div>
+        </div>
+      )}
 
       {/* Mobile Detailed Category Bottom Sheet */}
       <MobileSheet
@@ -317,57 +345,15 @@ export default function CategoriesPage() {
         subtitle={`${categoryTxs.length} movimientos asociados`}
         onClose={() => setSelectedCategory(null)}
       >
-        <div className="space-y-4">
-          <div className="neu-inset tabular-nums grid grid-cols-2 gap-3 rounded-2xl p-3.5 text-xs">
-            <div>
-              <p className="text-slate-500">Total USD</p>
-              <p className="text-base font-bold text-slate-900 dark:text-white">
-                {formatMoney(detailTotalUsd, 'USD')}
-              </p>
-            </div>
-            <div className="text-right">
-              <p className="text-slate-500">Total Bs.</p>
-              <p className="text-base font-bold text-slate-900 dark:text-white">
-                {formatMoney(detailTotalVes, 'VES')}
-              </p>
-            </div>
-          </div>
-
-          <div className="space-y-2">
-            {loadingDetail ? (
-              <p className="py-6 text-center text-xs text-slate-500">Cargando movimientos...</p>
-            ) : categoryTxs.length === 0 ? (
-              <p className="py-6 text-center text-xs text-slate-500">
-                Aún no hay movimientos en esta categoría.
-              </p>
-            ) : (
-              categoryTxs.map((tx) => (
-                <div
-                  key={tx.id}
-                  className="neu-card-sm flex items-center justify-between gap-2 rounded-2xl px-3.5 py-2.5 text-xs"
-                >
-                  <div className="min-w-0">
-                    <p className="truncate font-semibold text-slate-800 dark:text-slate-100">
-                      {tx.description || (tx.type === 'INCOME' ? 'Ingreso' : 'Gasto')}
-                    </p>
-                    <p className="truncate text-[11px] text-slate-500">
-                      {tx.transactionDate.slice(0, 10)}
-                      {tx.account ? ` · De ${tx.account.name}` : ''}
-                      {tx.contact ? ` · ${tx.contact.name}` : ''}
-                    </p>
-                  </div>
-                  <div className="tabular-nums shrink-0 text-right">
-                    <p className="font-bold text-slate-900 dark:text-white">
-                      {formatMoney(tx.amountUsd, 'USD')}
-                    </p>
-                    <p className="text-[10px] text-slate-500">{formatMoney(tx.amountVes, 'VES')}</p>
-                  </div>
-                </div>
-              ))
-            )}
-          </div>
-        </div>
+        {detailContent}
       </MobileSheet>
+
+      {/* Transaction Detail Modal when tapping any movement inside a category */}
+      <TransactionDetailModal
+        transaction={selectedTx}
+        onClose={() => setSelectedTx(null)}
+        onDelete={handleDeleteTx}
+      />
     </div>
   );
 }

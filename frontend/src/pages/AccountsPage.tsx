@@ -1,9 +1,11 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import { Plus, Trash2 } from 'lucide-react';
+import { ChevronRight, Plus, Trash2, X } from 'lucide-react';
 import MobileSheet from '../components/MobileSheet';
+import TransactionDetailModal from '../components/TransactionDetailModal';
 import { apiRequest } from '../lib/api';
+import { formatMoney } from '../lib/currency';
 import { parseDecimal, sanitizeDecimalInput } from '../lib/number';
-import type { Account, AccountType, Currency } from '../types';
+import type { Account, AccountType, Currency, Transaction, TransactionsResponse } from '../types';
 
 const typeLabels: Record<AccountType, string> = {
   CASH: 'Efectivo',
@@ -22,9 +24,29 @@ export default function AccountsPage() {
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
 
+  const [selectedAccount, setSelectedAccount] = useState<Account | null>(null);
+  const [accountTxs, setAccountTxs] = useState<Transaction[]>([]);
+  const [accountSummary, setAccountSummary] = useState<TransactionsResponse['summary'] | null>(null);
+  const [loadingAccountDetail, setLoadingAccountDetail] = useState(false);
+  const [selectedTx, setSelectedTx] = useState<Transaction | null>(null);
+
   const loadAccounts = async () => {
     const data = await apiRequest<Account[]>('/accounts');
     setAccounts(data);
+  };
+
+  const openAccountDetail = async (acc: Account) => {
+    setSelectedAccount(acc);
+    setLoadingAccountDetail(true);
+    try {
+      const res = await apiRequest<TransactionsResponse>(
+        `/transactions?accountId=${encodeURIComponent(acc.id)}&limit=100`,
+      );
+      setAccountTxs(res.data);
+      setAccountSummary(res.summary);
+    } finally {
+      setLoadingAccountDetail(false);
+    }
   };
 
   useEffect(() => {
@@ -58,8 +80,85 @@ export default function AccountsPage() {
 
   const handleDelete = async (id: string) => {
     await apiRequest(`/accounts/${id}`, { method: 'DELETE' });
+    if (selectedAccount?.id === id) setSelectedAccount(null);
     await loadAccounts();
   };
+
+  const handleDeleteTx = async (id: string) => {
+    await apiRequest(`/transactions/${id}`, { method: 'DELETE' });
+    setSelectedTx(null);
+    if (selectedAccount) {
+      await openAccountDetail(selectedAccount);
+    }
+  };
+
+  const accountDetailContent = selectedAccount && (
+    <div className="space-y-4">
+      <div className="neu-inset tabular-nums grid grid-cols-3 gap-2 rounded-2xl p-3.5 text-xs">
+        <div>
+          <p className="text-[10px] text-slate-500">Saldo inicial</p>
+          <p className="font-bold text-slate-900 dark:text-white">
+            {formatMoney(selectedAccount.initialBalance, selectedAccount.currency)}
+          </p>
+        </div>
+        <div>
+          <p className="text-[10px] text-slate-500">Ingresos</p>
+          <p className="font-bold text-emerald-700 dark:text-emerald-400">
+            {formatMoney(accountSummary?.totalIncomeUsd ?? 0, 'USD')}
+          </p>
+        </div>
+        <div className="text-right">
+          <p className="text-[10px] text-slate-500">Gastos</p>
+          <p className="font-bold text-rose-600 dark:text-rose-400">
+            {formatMoney(accountSummary?.totalExpenseUsd ?? 0, 'USD')}
+          </p>
+        </div>
+      </div>
+
+      <div className="max-h-[52vh] space-y-2 overflow-y-auto pr-1">
+        {loadingAccountDetail ? (
+          <p className="py-6 text-center text-xs text-slate-500">Cargando movimientos...</p>
+        ) : accountTxs.length === 0 ? (
+          <p className="neu-inset-sm rounded-2xl py-8 text-center text-xs text-slate-500">
+            Aún no hay movimientos asociados a esta cuenta.
+          </p>
+        ) : (
+          accountTxs.map((tx) => (
+            <button
+              key={tx.id}
+              type="button"
+              onClick={() => setSelectedTx(tx)}
+              className="neu-card-sm flex w-full cursor-pointer items-center justify-between gap-2 rounded-2xl px-3.5 py-2.5 text-left text-xs transition hover:-translate-y-0.5 active:scale-[0.99]"
+            >
+              <div className="min-w-0">
+                <p className="truncate font-semibold text-slate-800 dark:text-slate-100">
+                  {tx.description || (tx.type === 'INCOME' ? 'Ingreso' : 'Gasto')}
+                </p>
+                <p className="truncate text-[11px] text-slate-500">
+                  {tx.transactionDate.slice(0, 10)}
+                  {tx.category ? ` · ${tx.category.name}` : ''}
+                  {tx.contact ? ` · ${tx.contact.name}` : ''}
+                </p>
+              </div>
+              <div className="tabular-nums shrink-0 text-right">
+                <p
+                  className={`font-bold ${
+                    tx.type === 'INCOME'
+                      ? 'text-emerald-700 dark:text-emerald-400'
+                      : 'text-slate-900 dark:text-white'
+                  }`}
+                >
+                  {tx.type === 'INCOME' ? '+' : '-'}
+                  {formatMoney(tx.amountUsd, 'USD')}
+                </p>
+                <p className="text-[10px] text-slate-500">{formatMoney(tx.amountVes, 'VES')}</p>
+              </div>
+            </button>
+          ))
+        )}
+      </div>
+    </div>
+  );
 
   return (
     <div className="space-y-6">
@@ -211,18 +310,27 @@ export default function AccountsPage() {
 
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
         {accounts.map((acc) => (
-          <div key={acc.id} className="neu-card flex flex-col justify-between rounded-3xl p-5">
+          <div
+            key={acc.id}
+            onClick={() => void openAccountDetail(acc)}
+            className="neu-card flex cursor-pointer flex-col justify-between rounded-3xl p-5 transition hover:-translate-y-0.5 active:scale-[0.99]"
+          >
             <div className="flex items-start justify-between gap-2">
               <div>
                 <span className="neu-inset-sm inline-block rounded-full px-2.5 py-0.5 text-[11px] font-semibold text-slate-600 dark:text-slate-300">
                   {typeLabels[acc.type]}
                 </span>
-                <h2 className="mt-2.5 text-sm font-bold text-slate-800 dark:text-white">
+                <h2 className="mt-2.5 flex items-center gap-1 text-sm font-bold text-slate-800 dark:text-white">
                   {acc.name}
+                  <ChevronRight className="h-3.5 w-3.5 text-slate-400" />
                 </h2>
               </div>
               <button
-                onClick={() => handleDelete(acc.id)}
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  void handleDelete(acc.id);
+                }}
                 title="Archivar cuenta"
                 className="neu-btn rounded-xl p-1.5 text-slate-500 hover:text-rose-600"
               >
@@ -240,6 +348,53 @@ export default function AccountsPage() {
           </div>
         ))}
       </div>
+
+      {/* Desktop Account Detail Modal */}
+      {selectedAccount && (
+        <div
+          className="fixed inset-0 z-40 hidden items-center justify-center bg-slate-900/45 p-4 backdrop-blur-[2px] md:flex"
+          onClick={() => setSelectedAccount(null)}
+        >
+          <div
+            className="neu-card neu-modal-enter max-h-[88vh] w-full max-w-lg overflow-y-auto rounded-3xl p-6"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="mb-4 flex items-start justify-between gap-2 border-b neu-divider pb-3">
+              <div>
+                <p className="text-xs text-slate-500">{typeLabels[selectedAccount.type]}</p>
+                <h2 className="text-base font-bold text-slate-800 dark:text-white">
+                  {selectedAccount.name}
+                </h2>
+              </div>
+              <button
+                type="button"
+                onClick={() => setSelectedAccount(null)}
+                aria-label="Cerrar"
+                className="neu-btn rounded-full p-1.5 text-slate-500"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+            {accountDetailContent}
+          </div>
+        </div>
+      )}
+
+      {/* Mobile Account Detail Bottom Sheet */}
+      <MobileSheet
+        open={Boolean(selectedAccount)}
+        title={selectedAccount?.name || 'Detalle de cuenta'}
+        subtitle={selectedAccount ? `${typeLabels[selectedAccount.type]} · ${accountTxs.length} movimientos` : undefined}
+        onClose={() => setSelectedAccount(null)}
+      >
+        {accountDetailContent}
+      </MobileSheet>
+
+      <TransactionDetailModal
+        transaction={selectedTx}
+        onClose={() => setSelectedTx(null)}
+        onDelete={handleDeleteTx}
+      />
     </div>
   );
 }

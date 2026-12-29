@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { ArrowRight, Camera, Plus, RefreshCw, X } from 'lucide-react';
 import MobileSheet from '../components/MobileSheet';
 import QuickTransactionForm from '../components/QuickTransactionForm';
+import TransactionDetailModal from '../components/TransactionDetailModal';
 import { useAuth } from '../context/AuthContext';
 import { apiRequest } from '../lib/api';
 import { formatMoney } from '../lib/currency';
@@ -13,6 +14,7 @@ import type {
   Contact,
   LatestRates,
   ScheduleItem,
+  Transaction,
   TransactionsResponse,
 } from '../types';
 
@@ -34,6 +36,7 @@ export default function DashboardPage() {
   const [rates, setRates] = useState<LatestRates | null>(null);
   const [syncing, setSyncing] = useState(false);
   const [newTxOpen, setNewTxOpen] = useState(false);
+  const [selectedTx, setSelectedTx] = useState<Transaction | null>(null);
 
   const loadData = async () => {
     const [acc, cat, con, txs, an, sch, r] = await Promise.all([
@@ -67,6 +70,12 @@ export default function DashboardPage() {
     } finally {
       setSyncing(false);
     }
+  };
+
+  const handleDeleteTx = async (id: string) => {
+    await apiRequest(`/transactions/${id}`, { method: 'DELETE' });
+    setSelectedTx(null);
+    await loadData();
   };
 
   const summary = txData?.summary;
@@ -252,9 +261,11 @@ export default function DashboardPage() {
               </p>
             ) : (
               txData.data.map((tx) => (
-                <div
+                <button
                   key={tx.id}
-                  className="neu-card-sm flex items-center justify-between gap-3 rounded-2xl px-4 py-3 text-sm"
+                  type="button"
+                  onClick={() => setSelectedTx(tx)}
+                  className="neu-card-sm flex w-full cursor-pointer items-center justify-between gap-3 rounded-2xl px-4 py-3 text-left text-sm transition hover:-translate-y-0.5 active:scale-[0.99]"
                 >
                   <div className="min-w-0">
                     <p className="truncate font-semibold text-slate-800 dark:text-slate-100">
@@ -262,6 +273,7 @@ export default function DashboardPage() {
                     </p>
                     <p className="truncate text-xs text-slate-500">
                       {tx.transactionDate.slice(0, 10)}
+                      {tx.account ? ` · ${tx.type === 'INCOME' ? 'En' : 'De'} ${tx.account.name}` : ''}
                       {tx.contact ? ` · ${tx.contact.name}` : ''}
                     </p>
                   </div>
@@ -278,7 +290,7 @@ export default function DashboardPage() {
                     </p>
                     <p className="text-[11px] text-slate-500">{formatMoney(tx.amountVes, 'VES')}</p>
                   </div>
-                </div>
+                </button>
               ))
             )}
           </div>
@@ -422,24 +434,27 @@ export default function DashboardPage() {
                   </>
                 );
 
-                return cat.categoryId ? (
+                return (
                   <Link
                     key={cat.name}
-                    to={`/categories?selected=${cat.categoryId}`}
+                    to={cat.categoryId ? `/categories?selected=${cat.categoryId}` : '/transactions'}
                     className="group block space-y-1.5 rounded-xl p-1 -m-1 transition hover:bg-slate-400/5"
                   >
                     {content}
                   </Link>
-                ) : (
-                  <div key={cat.name} className="space-y-1.5">
-                    {content}
-                  </div>
                 );
               })
             )}
           </div>
         </section>
       </div>
+
+      {/* Transaction Detail Modal (Mobile Sheet + Desktop Modal) */}
+      <TransactionDetailModal
+        transaction={selectedTx}
+        onClose={() => setSelectedTx(null)}
+        onDelete={handleDeleteTx}
+      />
 
       {/* Mobile Quick Transaction Modal */}
       <MobileSheet
