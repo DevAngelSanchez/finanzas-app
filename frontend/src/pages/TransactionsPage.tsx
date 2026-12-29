@@ -1,21 +1,19 @@
-import { useCallback, useEffect, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { Download, Eye, Plus, Search, SlidersHorizontal, Trash2, X } from 'lucide-react';
+import MobileSheet from '../components/MobileSheet';
+import QuickTransactionForm from '../components/QuickTransactionForm';
 import { API_URL, apiRequest, getStoredToken } from '../lib/api';
 import { buildTransactionsCsv, downloadCsv } from '../lib/csv';
-import { estimateConversion, formatMoney } from '../lib/currency';
+import { formatMoney } from '../lib/currency';
 import type {
   Account,
   Category,
   Contact,
-  Currency,
   LatestRates,
   Transaction,
   TransactionsResponse,
-  TransactionType,
 } from '../types';
-
-const CURRENCIES: Currency[] = ['USD', 'VES', 'USDT', 'EUR'];
 
 export default function TransactionsPage() {
   const [searchParams, setSearchParams] = useSearchParams();
@@ -31,18 +29,6 @@ export default function TransactionsPage() {
   const [mobileNewOpen, setMobileNewOpen] = useState(() => searchParams.get('new') === '1');
   const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
   const [showDesktopForm, setShowDesktopForm] = useState(true);
-
-  const [type, setType] = useState<TransactionType>('EXPENSE');
-  const [originalAmount, setOriginalAmount] = useState('');
-  const [originalCurrency, setOriginalCurrency] = useState<Currency>('USD');
-  const [transactionDate, setTransactionDate] = useState(() => new Date().toISOString().slice(0, 10));
-  const [description, setDescription] = useState('');
-  const [accountId, setAccountId] = useState('');
-  const [categoryId, setCategoryId] = useState('');
-  const [contactId, setContactId] = useState('');
-  const [manualRate, setManualRate] = useState('');
-  const [saving, setSaving] = useState(false);
-  const [error, setError] = useState<string | null>(null);
 
   const [search, setSearch] = useState('');
   const [filterType, setFilterType] = useState('');
@@ -118,17 +104,6 @@ export default function TransactionsPage() {
     };
   }, [selectedTx]);
 
-  const preview = estimateConversion(
-    Number(originalAmount),
-    originalCurrency,
-    rates,
-    manualRate ? Number(manualRate) : undefined,
-  );
-
-  const filteredCategories = categories.filter((c) =>
-    type === 'INCOME' ? c.type === 'INCOME' : c.type === 'EXPENSE',
-  );
-
   const activeFiltersCount = [
     filterType,
     filterCurrency,
@@ -136,37 +111,6 @@ export default function TransactionsPage() {
     filterFrom,
     filterTo,
   ].filter(Boolean).length;
-
-  const handleSubmit = async (e: FormEvent) => {
-    e.preventDefault();
-    setError(null);
-    setSaving(true);
-    try {
-      await apiRequest('/transactions', {
-        method: 'POST',
-        body: JSON.stringify({
-          type,
-          originalAmount: Number(originalAmount),
-          originalCurrency,
-          transactionDate: `${transactionDate}T12:00:00.000Z`,
-          description: description || undefined,
-          accountId: accountId || undefined,
-          categoryId: categoryId || undefined,
-          contactId: contactId || undefined,
-          manualRate: manualRate ? Number(manualRate) : undefined,
-        }),
-      });
-      setOriginalAmount('');
-      setDescription('');
-      setManualRate('');
-      setMobileNewOpen(false);
-      await loadTransactions();
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'No se pudo registrar el movimiento.');
-    } finally {
-      setSaving(false);
-    }
-  };
 
   const handleDelete = async (id: string) => {
     await apiRequest(`/transactions/${id}`, { method: 'DELETE' });
@@ -200,7 +144,7 @@ export default function TransactionsPage() {
             Movimientos e Historial
           </h1>
           <p className="text-sm text-slate-500 dark:text-slate-400">
-            Registra gastos e ingresos con anclaje histórico en USD y Bs. a la tasa del día.
+            Registro rápido con anclaje histórico automático en USD y Bs.
           </p>
         </div>
         <div className="flex flex-wrap gap-3">
@@ -217,7 +161,7 @@ export default function TransactionsPage() {
             className="neu-btn-primary inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-sm font-semibold"
           >
             {showDesktopForm ? <X className="h-4 w-4" /> : <Plus className="h-4 w-4" />}
-            {showDesktopForm ? 'Ocultar formulario' : 'Nuevo movimiento'}
+            {showDesktopForm ? 'Ocultar registro rápido' : 'Nuevo movimiento'}
           </button>
         </div>
       </div>
@@ -381,141 +325,17 @@ export default function TransactionsPage() {
         </div>
       </section>
 
-      {/* Desktop New Transaction Form */}
+      {/* Desktop Quick Form Card */}
       {showDesktopForm && (
-        <form onSubmit={handleSubmit} className="neu-card hidden space-y-4 rounded-3xl p-5 md:block">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="neu-inset inline-flex rounded-xl p-1 text-xs">
-              <button
-                type="button"
-                onClick={() => {
-                  setType('EXPENSE');
-                  setCategoryId('');
-                }}
-                className={`rounded-lg px-4 py-1.5 font-semibold ${
-                  type === 'EXPENSE'
-                    ? 'neu-card-sm text-slate-900 dark:text-white'
-                    : 'text-slate-500'
-                }`}
-              >
-                Gasto
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setType('INCOME');
-                  setCategoryId('');
-                }}
-                className={`rounded-lg px-4 py-1.5 font-semibold ${
-                  type === 'INCOME'
-                    ? 'neu-card-sm text-slate-900 dark:text-white'
-                    : 'text-slate-500'
-                }`}
-              >
-                Ingreso
-              </button>
-            </div>
-
-            {preview && (
-              <div className="neu-inset-sm tabular-nums flex flex-wrap items-center gap-3 rounded-xl px-3.5 py-1.5 text-xs text-slate-700 dark:text-slate-300">
-                <span>Anclado: {formatMoney(preview.usd, 'USD')}</span>
-                <span className="text-slate-400">|</span>
-                <span>{formatMoney(preview.ves, 'VES')}</span>
-                <span className="text-slate-500">(Tasa {preview.rateUsed.toFixed(2)})</span>
-              </div>
-            )}
-          </div>
-
-          <div className="grid gap-3 lg:grid-cols-4 xl:grid-cols-6">
-            <input
-              type="number"
-              step="0.01"
-              min="0.01"
-              required
-              value={originalAmount}
-              onChange={(e) => setOriginalAmount(e.target.value)}
-              placeholder="Monto"
-              className="neu-input h-10 rounded-xl px-3 text-sm"
-            />
-            <select
-              value={originalCurrency}
-              onChange={(e) => setOriginalCurrency(e.target.value as Currency)}
-              className="neu-input h-10 rounded-xl px-3 text-sm"
-            >
-              <option value="USD">USD ($)</option>
-              <option value="VES">VES (Bs.)</option>
-              <option value="USDT">USDT</option>
-              <option value="EUR">EUR (€)</option>
-            </select>
-            <input
-              type="date"
-              required
-              value={transactionDate}
-              onChange={(e) => setTransactionDate(e.target.value)}
-              className="neu-input h-10 rounded-xl px-3 text-sm"
-            />
-            <select
-              value={accountId}
-              onChange={(e) => setAccountId(e.target.value)}
-              className="neu-input h-10 rounded-xl px-3 text-sm"
-            >
-              <option value="">Cuenta (opcional)</option>
-              {accounts.map((a) => (
-                <option key={a.id} value={a.id}>
-                  {a.name} ({a.currency})
-                </option>
-              ))}
-            </select>
-            <select
-              value={categoryId}
-              onChange={(e) => setCategoryId(e.target.value)}
-              className="neu-input h-10 rounded-xl px-3 text-sm"
-            >
-              <option value="">Categoría (opcional)</option>
-              {filteredCategories.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.name}
-                </option>
-              ))}
-            </select>
-            <select
-              value={contactId}
-              onChange={(e) => setContactId(e.target.value)}
-              className="neu-input h-10 rounded-xl px-3 text-sm"
-            >
-              <option value="">Contacto / Empresa</option>
-              {contacts.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.name}
-                </option>
-              ))}
-            </select>
-            <input
-              type="text"
-              value={description}
-              onChange={(e) => setDescription(e.target.value)}
-              placeholder="Descripción o concepto..."
-              className="neu-input h-10 rounded-xl px-3 text-sm lg:col-span-2 xl:col-span-4"
-            />
-            <input
-              type="number"
-              step="0.0001"
-              min="0.0001"
-              value={manualRate}
-              onChange={(e) => setManualRate(e.target.value)}
-              placeholder="Tasa manual (opcional)"
-              className="neu-input h-10 rounded-xl px-3 text-sm"
-            />
-            <button
-              type="submit"
-              disabled={saving}
-              className="neu-btn-primary h-10 rounded-xl px-4 text-sm font-semibold disabled:opacity-60"
-            >
-              {saving ? 'Guardando...' : 'Guardar movimiento'}
-            </button>
-          </div>
-          {error && <p className="text-xs text-rose-600 dark:text-rose-400">{error}</p>}
-        </form>
+        <div className="neu-card hidden rounded-3xl p-5 md:block">
+          <QuickTransactionForm
+            accounts={accounts}
+            categories={categories}
+            contacts={contacts}
+            rates={rates}
+            onSuccess={loadTransactions}
+          />
+        </div>
       )}
 
       {/* Desktop Filters */}
@@ -822,207 +642,38 @@ export default function TransactionsPage() {
         )}
       </div>
 
-      {/* Mobile New Transaction Bottom Sheet */}
-      {mobileNewOpen && (
-        <div
-          className="fixed inset-0 z-50 flex h-[100dvh] items-end bg-black/45 backdrop-blur-[2px] md:hidden"
-          onClick={() => setMobileNewOpen(false)}
-        >
-          <form
-            onSubmit={handleSubmit}
-            onClick={(e) => e.stopPropagation()}
-            className="neu-card neu-sheet-enter safe-bottom max-h-[88dvh] w-full space-y-3.5 overflow-y-auto rounded-t-3xl p-5"
-          >
-            <div className="flex items-center justify-between">
-              <h2 className="text-base font-bold text-slate-800 dark:text-white">
-                Nuevo movimiento
-              </h2>
-              <button
-                type="button"
-                onClick={() => setMobileNewOpen(false)}
-                className="neu-btn flex h-8 w-8 items-center justify-center rounded-full text-slate-600 dark:text-slate-300"
-              >
-                <X className="h-4 w-4" />
-              </button>
-            </div>
-
-            <div className="neu-inset grid grid-cols-2 rounded-2xl p-1 text-sm">
-              <button
-                type="button"
-                onClick={() => {
-                  setType('EXPENSE');
-                  setCategoryId('');
-                }}
-                className={`rounded-xl py-2 font-semibold ${
-                  type === 'EXPENSE'
-                    ? 'neu-card-sm text-slate-900 dark:text-white'
-                    : 'text-slate-500'
-                }`}
-              >
-                Gasto
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setType('INCOME');
-                  setCategoryId('');
-                }}
-                className={`rounded-xl py-2 font-semibold ${
-                  type === 'INCOME'
-                    ? 'neu-card-sm text-slate-900 dark:text-white'
-                    : 'text-slate-500'
-                }`}
-              >
-                Ingreso
-              </button>
-            </div>
-
-            <div className="grid grid-cols-4 gap-2">
-              {CURRENCIES.map((c) => (
-                <button
-                  key={c}
-                  type="button"
-                  onClick={() => setOriginalCurrency(c)}
-                  className={`min-h-[40px] rounded-xl text-xs font-bold ${
-                    originalCurrency === c
-                      ? 'neu-inset text-slate-900 dark:text-white'
-                      : 'neu-btn text-slate-500'
-                  }`}
-                >
-                  {c}
-                </button>
-              ))}
-            </div>
-
-            <div className="grid grid-cols-2 gap-2.5">
-              <input
-                type="number"
-                inputMode="decimal"
-                step="0.01"
-                min="0.01"
-                required
-                value={originalAmount}
-                onChange={(e) => setOriginalAmount(e.target.value)}
-                placeholder="Monto"
-                className="neu-input h-11 rounded-xl px-3.5 text-base font-semibold"
-              />
-              <input
-                type="date"
-                required
-                value={transactionDate}
-                onChange={(e) => setTransactionDate(e.target.value)}
-                className="neu-input h-11 rounded-xl px-3 text-base"
-              />
-            </div>
-
-            {preview && (
-              <div className="neu-inset-sm tabular-nums rounded-xl px-3.5 py-2 text-xs text-slate-600 dark:text-slate-300">
-                Anclado: <strong>{formatMoney(preview.usd, 'USD')}</strong> ·{' '}
-                {formatMoney(preview.ves, 'VES')}
-              </div>
-            )}
-
-            <input
-              type="text"
-              value={description}
-              onChange={(e) => setDescription(e.target.value)}
-              placeholder="Descripción o concepto..."
-              className="neu-input h-11 w-full rounded-xl px-3.5 text-base"
-            />
-
-            <div className="grid grid-cols-2 gap-2.5">
-              <select
-                value={categoryId}
-                onChange={(e) => setCategoryId(e.target.value)}
-                className="neu-input h-11 rounded-xl px-3 text-sm"
-              >
-                <option value="">Categoría</option>
-                {filteredCategories.map((c) => (
-                  <option key={c.id} value={c.id}>
-                    {c.name}
-                  </option>
-                ))}
-              </select>
-              <select
-                value={accountId}
-                onChange={(e) => setAccountId(e.target.value)}
-                className="neu-input h-11 rounded-xl px-3 text-sm"
-              >
-                <option value="">Cuenta</option>
-                {accounts.map((a) => (
-                  <option key={a.id} value={a.id}>
-                    {a.name}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            <div className="grid grid-cols-2 gap-2.5">
-              <select
-                value={contactId}
-                onChange={(e) => setContactId(e.target.value)}
-                className="neu-input h-11 rounded-xl px-3 text-sm"
-              >
-                <option value="">Contacto</option>
-                {contacts.map((c) => (
-                  <option key={c.id} value={c.id}>
-                    {c.name}
-                  </option>
-                ))}
-              </select>
-              <input
-                type="number"
-                inputMode="decimal"
-                step="0.0001"
-                value={manualRate}
-                onChange={(e) => setManualRate(e.target.value)}
-                placeholder="Tasa manual (opc.)"
-                className="neu-input h-11 rounded-xl px-3 text-sm"
-              />
-            </div>
-
-            {error && <p className="text-xs text-rose-600 dark:text-rose-400">{error}</p>}
-
-            <button
-              type="submit"
-              disabled={saving}
-              className="neu-btn-primary flex min-h-[48px] w-full items-center justify-center rounded-2xl text-sm font-semibold"
-            >
-              {saving ? 'Guardando...' : 'Guardar movimiento'}
-            </button>
-          </form>
-        </div>
-      )}
+      {/* Mobile Quick Transaction Bottom Sheet */}
+      <MobileSheet
+        open={mobileNewOpen}
+        title="Registrar movimiento"
+        onClose={() => setMobileNewOpen(false)}
+      >
+        <QuickTransactionForm
+          accounts={accounts}
+          categories={categories}
+          contacts={contacts}
+          rates={rates}
+          autoFocusAmount
+          onSuccess={async () => {
+            setMobileNewOpen(false);
+            await loadTransactions();
+          }}
+        />
+      </MobileSheet>
 
       {/* Mobile Transaction Detail Bottom Sheet */}
-      {selectedTx && (
-        <div
-          className="fixed inset-0 z-50 flex h-[100dvh] items-end bg-black/45 backdrop-blur-[2px] md:hidden"
-          onClick={() => setSelectedTx(null)}
-        >
-          <div
-            onClick={(e) => e.stopPropagation()}
-            className="neu-card neu-sheet-enter safe-bottom max-h-[85dvh] w-full space-y-4 overflow-y-auto rounded-t-3xl p-5"
-          >
-            <div className="flex items-start justify-between gap-2">
-              <div>
-                <p className="text-xs text-slate-500">{selectedTx.transactionDate.slice(0, 10)}</p>
-                <h2 className="text-base font-bold text-slate-800 dark:text-white">
-                  {selectedTx.description || 'Detalle de movimiento'}
-                </h2>
-                <p className="text-xs text-slate-500">
-                  {selectedTx.contact?.name || 'Sin contacto'} ·{' '}
-                  {selectedTx.category?.name || 'Sin categoría'}
-                </p>
-              </div>
-              <button
-                onClick={() => setSelectedTx(null)}
-                className="neu-btn flex h-8 w-8 items-center justify-center rounded-full text-slate-600 dark:text-slate-300"
-              >
-                <X className="h-4 w-4" />
-              </button>
-            </div>
-
+      <MobileSheet
+        open={Boolean(selectedTx)}
+        title={selectedTx?.description || 'Detalle de movimiento'}
+        subtitle={
+          selectedTx
+            ? `${selectedTx.transactionDate.slice(0, 10)} · ${selectedTx.contact?.name || 'Sin contacto'}`
+            : undefined
+        }
+        onClose={() => setSelectedTx(null)}
+      >
+        {selectedTx && (
+          <div className="space-y-4">
             <div className="neu-inset tabular-nums grid grid-cols-2 gap-3 rounded-2xl p-3.5 text-xs">
               <div>
                 <p className="text-slate-500">Anclado USD</p>
@@ -1080,8 +731,8 @@ export default function TransactionsPage() {
               Eliminar movimiento
             </button>
           </div>
-        </div>
-      )}
+        )}
+      </MobileSheet>
     </div>
   );
 }
