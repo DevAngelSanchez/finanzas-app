@@ -825,13 +825,13 @@ export default function TransactionsPage() {
       {/* Mobile New Transaction Bottom Sheet */}
       {mobileNewOpen && (
         <div
-          className="fixed inset-0 z-50 flex items-end bg-black/45 backdrop-blur-[2px] md:hidden"
+          className="fixed inset-0 z-50 flex h-[100dvh] items-end bg-black/45 backdrop-blur-[2px] md:hidden"
           onClick={() => setMobileNewOpen(false)}
         >
           <form
             onSubmit={handleSubmit}
             onClick={(e) => e.stopPropagation()}
-            className="neu-card neu-sheet-enter safe-bottom max-h-[90vh] w-full space-y-3.5 overflow-y-auto rounded-t-3xl p-5"
+            className="neu-card neu-sheet-enter safe-bottom max-h-[88dvh] w-full space-y-3.5 overflow-y-auto rounded-t-3xl p-5"
           >
             <div className="flex items-center justify-between">
               <h2 className="text-base font-bold text-slate-800 dark:text-white">
@@ -997,12 +997,12 @@ export default function TransactionsPage() {
       {/* Mobile Transaction Detail Bottom Sheet */}
       {selectedTx && (
         <div
-          className="fixed inset-0 z-50 flex items-end bg-black/45 backdrop-blur-[2px] md:hidden"
+          className="fixed inset-0 z-50 flex h-[100dvh] items-end bg-black/45 backdrop-blur-[2px] md:hidden"
           onClick={() => setSelectedTx(null)}
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="neu-card neu-sheet-enter safe-bottom max-h-[85vh] w-full space-y-4 overflow-y-auto rounded-t-3xl p-5"
+            className="neu-card neu-sheet-enter safe-bottom max-h-[85dvh] w-full space-y-4 overflow-y-auto rounded-t-3xl p-5"
           >
             <div className="flex items-start justify-between gap-2">
               <div>

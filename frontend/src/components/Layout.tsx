@@ -135,7 +135,7 @@ export default function Layout() {
       </aside>
 
       {/* Main Column */}
-      <div className="flex min-w-0 flex-1 flex-col">
+      <div className="flex min-h-screen min-w-0 flex-1 flex-col">
         {/* Mobile Top App Bar */}
         <header className="neu-bg sticky top-0 z-30 border-b neu-divider px-4 py-3 md:hidden">
           <div className="flex items-center justify-between gap-2">
@@ -195,24 +195,26 @@ export default function Layout() {
         </header>
 
         {/* Page Content */}
-        <main className="w-full flex-1 px-4 pt-5 pb-28 sm:px-6 md:py-6 lg:px-8 xl:px-10">
-          <div key={location.pathname} className="neu-page-enter">
+        <main className="flex w-full flex-1 flex-col px-4 pt-5 pb-24 sm:px-6 md:py-6 lg:px-8 xl:px-10">
+          <div key={location.pathname} className="neu-page-enter flex-1">
             <Outlet />
           </div>
 
-          <footer className="mt-10 border-t neu-divider pt-4 pb-2 text-center text-[11px] text-slate-500 dark:text-slate-400">
-            <div className="flex flex-wrap items-center justify-center gap-x-2 gap-y-1">
-              <span>© {new Date().getFullYear()}</span>
-              <a
-                href="https://github.com/DevAngelSanchez"
-                target="_blank"
-                rel="noopener noreferrer"
-                className="font-semibold text-slate-700 hover:underline dark:text-slate-200"
-              >
-                DevAngelSanchez
-              </a>
-              <span aria-hidden="true">·</span>
-              <span className="tabular-nums font-medium">v1.0.0</span>
+          <footer className="mt-auto pt-8">
+            <div className="border-t neu-divider pt-4 pb-1 text-center text-[11px] text-slate-500 dark:text-slate-400">
+              <div className="flex flex-wrap items-center justify-center gap-x-2 gap-y-1">
+                <span>© {new Date().getFullYear()}</span>
+                <a
+                  href="https://github.com/DevAngelSanchez"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="font-semibold text-slate-700 hover:underline dark:text-slate-200"
+                >
+                  DevAngelSanchez
+                </a>
+                <span aria-hidden="true">·</span>
+                <span className="tabular-nums font-medium">v1.0.0</span>
+              </div>
             </div>
           </footer>
         </main>

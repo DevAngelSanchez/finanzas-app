@@ -300,12 +300,12 @@ export default function ContactsPage() {
       {/* Mobile Contact History Bottom Sheet */}
       {selected && (
         <div
-          className="fixed inset-0 z-50 flex items-end bg-black/45 backdrop-blur-[2px] lg:hidden"
+          className="fixed inset-0 z-50 flex h-[100dvh] items-end bg-black/45 backdrop-blur-[2px] lg:hidden"
           onClick={() => setSelected(null)}
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="neu-card neu-sheet-enter safe-bottom max-h-[80vh] w-full space-y-3 overflow-y-auto rounded-t-3xl p-5"
+            className="neu-card neu-sheet-enter safe-bottom max-h-[80dvh] w-full space-y-3 overflow-y-auto rounded-t-3xl p-5"
           >
             <div className="flex items-start justify-between">
               <div>

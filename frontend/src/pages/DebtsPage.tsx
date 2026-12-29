@@ -225,7 +225,7 @@ export default function DebtsPage() {
       {/* Payment Modal */}
       {payingTarget && (
         <div
-          className="fixed inset-0 z-50 flex items-end justify-center bg-black/45 backdrop-blur-[2px] md:items-center md:p-4"
+          className="fixed inset-0 z-50 flex h-[100dvh] items-end justify-center bg-black/45 backdrop-blur-[2px] md:items-center md:p-4"
           onClick={() => setPayingTarget(null)}
         >
           <form
