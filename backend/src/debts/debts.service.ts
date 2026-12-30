@@ -206,64 +206,145 @@ export class DebtsService {
       }
     }
 
-    const updatedInstallmentAmounts = new Map<string, number>();
-    const updatedInstallmentDates = new Map<string, Date>();
+    const nextCurrency = dto.currency ?? existing.currency;
+    const oldPrincipal = Number(existing.principalAmount);
 
-    if (dto.installments?.length) {
-      for (const patch of dto.installments) {
-        const current = existing.installments.find((inst) => inst.id === patch.id);
-        if (!current) continue;
+    // Build proposed installment schedule (dates + expectedAmounts)
+    const proposedInstallments = existing.installments.map((inst) => {
+      const patch = dto.installments?.find((p) => p.id === inst.id);
+      const nextExpected =
+        patch?.expectedAmount !== undefined
+          ? this.round2(patch.expectedAmount)
+          : Number(inst.expectedAmount);
+      const nextDate = patch?.scheduledDate
+        ? new Date(`${patch.scheduledDate.slice(0, 10)}T00:00:00.000Z`)
+        : inst.scheduledDate;
 
-        const paid = Number(current.paidAmount);
-        const nextExpected =
-          patch.expectedAmount !== undefined
-            ? this.round2(patch.expectedAmount)
-            : Number(current.expectedAmount);
+      return {
+        id: inst.id,
+        scheduledDate: nextDate,
+        expectedAmount: nextExpected,
+        oldExpected: Number(inst.expectedAmount),
+        oldPaid: Number(inst.paidAmount),
+        transactionId: inst.transactionId,
+      };
+    });
 
-        if (nextExpected < paid) {
-          throw new BadRequestException(
-            'El monto de una cuota no puede ser menor al monto ya pagado.',
-          );
+    const nextPrincipal = this.round2(
+      proposedInstallments.reduce((sum, inst) => sum + inst.expectedAmount, 0),
+    );
+
+    // If currency changed, scale already-paid amounts proportionally to the new currency
+    const currencyScale =
+      nextCurrency !== existing.currency && oldPrincipal > 0 && nextPrincipal > 0
+        ? nextPrincipal / oldPrincipal
+        : 1;
+
+    let totalPaid = this.round2(
+      proposedInstallments.reduce(
+        (sum, inst) => sum + this.round2(inst.oldPaid * currencyScale),
+        0,
+      ),
+    );
+
+    if (nextPrincipal + 0.01 < totalPaid) {
+      throw new BadRequestException(
+        'El monto total de la deuda no puede ser menor al monto ya pagado/cobrado.',
+      );
+    }
+
+    // Reconcile paid amounts across installments (handles edits when paid installments exist
+    // and also fixes any prior overpayments where paidAmount exceeded expectedAmount)
+    const sortedForReconcile = [...proposedInstallments].sort(
+      (a, b) => a.scheduledDate.getTime() - b.scheduledDate.getTime(),
+    );
+
+    const hasOverpaidInstallment = proposedInstallments.some(
+      (inst) => this.round2(inst.oldPaid * currencyScale) > inst.expectedAmount + 0.001,
+    );
+
+    const finalInstallments = new Map<
+      string,
+      { scheduledDate: Date; expectedAmount: number; paidAmount: number; status: InstallmentStatus }
+    >();
+
+    if (hasOverpaidInstallment || nextCurrency !== existing.currency) {
+      // Waterfall totalPaid cleanly across sorted installments
+      let pool = totalPaid;
+      for (const inst of sortedForReconcile) {
+        const applied = this.round2(Math.min(pool, inst.expectedAmount));
+        pool = this.round2(pool - applied);
+        const status =
+          applied >= inst.expectedAmount
+            ? InstallmentStatus.PAID
+            : applied > 0
+              ? InstallmentStatus.PARTIAL
+              : InstallmentStatus.PENDING;
+        finalInstallments.set(inst.id, {
+          scheduledDate: inst.scheduledDate,
+          expectedAmount: inst.expectedAmount,
+          paidAmount: applied,
+          status,
+        });
+      }
+    } else {
+      // Keep individual installment paidAmounts, ensuring none exceed nextExpected
+      let excessPool = 0;
+      const preliminary = sortedForReconcile.map((inst) => {
+        const scaledPaid = this.round2(inst.oldPaid * currencyScale);
+        if (scaledPaid > inst.expectedAmount) {
+          excessPool = this.round2(excessPool + (scaledPaid - inst.expectedAmount));
+          return { ...inst, paidAmount: inst.expectedAmount };
         }
+        return { ...inst, paidAmount: scaledPaid };
+      });
 
-        const nextDate = patch.scheduledDate
-          ? new Date(`${patch.scheduledDate.slice(0, 10)}T00:00:00.000Z`)
-          : current.scheduledDate;
-
-        const nextStatus =
-          paid >= nextExpected
+      for (const inst of preliminary) {
+        let paid = inst.paidAmount;
+        if (excessPool > 0 && paid < inst.expectedAmount) {
+          const room = this.round2(inst.expectedAmount - paid);
+          const applied = this.round2(Math.min(excessPool, room));
+          paid = this.round2(paid + applied);
+          excessPool = this.round2(excessPool - applied);
+        }
+        const status =
+          paid >= inst.expectedAmount
             ? InstallmentStatus.PAID
             : paid > 0
               ? InstallmentStatus.PARTIAL
               : InstallmentStatus.PENDING;
-
-        await this.prisma.debtInstallment.update({
-          where: { id: current.id },
-          data: {
-            scheduledDate: nextDate,
-            expectedAmount: nextExpected,
-            status: nextStatus,
-          },
+        finalInstallments.set(inst.id, {
+          scheduledDate: inst.scheduledDate,
+          expectedAmount: inst.expectedAmount,
+          paidAmount: paid,
+          status,
         });
-
-        updatedInstallmentAmounts.set(current.id, nextExpected);
-        updatedInstallmentDates.set(current.id, nextDate);
       }
     }
 
-    const nextCurrency = dto.currency ?? existing.currency;
-    const nextPrincipal = dto.installments?.length
-      ? this.round2(
-          existing.installments.reduce(
-            (sum, inst) =>
-              sum + (updatedInstallmentAmounts.get(inst.id) ?? Number(inst.expectedAmount)),
-            0,
-          ),
-        )
-      : Number(existing.principalAmount);
+    for (const [instId, data] of finalInstallments.entries()) {
+      await this.prisma.debtInstallment.update({
+        where: { id: instId },
+        data: {
+          scheduledDate: data.scheduledDate,
+          expectedAmount: data.expectedAmount,
+          paidAmount: data.paidAmount,
+          status: data.status,
+        },
+      });
+    }
+
+    const allInstallmentsPaid = Array.from(finalInstallments.values()).every(
+      (i) => i.status === InstallmentStatus.PAID,
+    );
+    const nextDebtStatus = allInstallmentsPaid
+      ? DebtStatus.PAID
+      : existing.status === DebtStatus.PAID
+        ? DebtStatus.ACTIVE
+        : existing.status;
 
     let nextUsdSnapshot = Number(existing.amountUsdSnapshot);
-    if (nextPrincipal !== Number(existing.principalAmount) || nextCurrency !== existing.currency) {
+    if (nextPrincipal !== oldPrincipal || nextCurrency !== existing.currency) {
       try {
         const conv = await this.transactionsService.resolveHistoricalConversion(
           nextPrincipal,
@@ -277,9 +358,8 @@ export class DebtsService {
       }
     }
 
-    const latestInstallmentDate = existing.installments.reduce<Date | null>((max, inst) => {
-      const d = updatedInstallmentDates.get(inst.id) ?? inst.scheduledDate;
-      return !max || d > max ? d : max;
+    const latestInstallmentDate = proposedInstallments.reduce<Date | null>((max, inst) => {
+      return !max || inst.scheduledDate > max ? inst.scheduledDate : max;
     }, null);
 
     const nextDueDate = dto.dueDate
@@ -295,6 +375,7 @@ export class DebtsService {
         ...(dto.notes !== undefined ? { notes: dto.notes?.trim() || null } : {}),
         principalAmount: nextPrincipal,
         amountUsdSnapshot: nextUsdSnapshot,
+        status: nextDebtStatus,
         dueDate: nextDueDate,
       },
       include: {
@@ -335,7 +416,10 @@ export class DebtsService {
 
     const expected = Number(installment.expectedAmount);
     const alreadyPaid = Number(installment.paidAmount);
-    const newPaid = this.round2(alreadyPaid + dto.amount);
+    const installmentRemaining = this.round2(Math.max(expected - alreadyPaid, 0));
+    const appliedToCurrent = this.round2(Math.min(dto.amount, installmentRemaining));
+    let excessPayment = this.round2(Math.max(dto.amount - appliedToCurrent, 0));
+    const newPaid = this.round2(alreadyPaid + appliedToCurrent);
     const newStatus = newPaid >= expected ? InstallmentStatus.PAID : InstallmentStatus.PARTIAL;
 
     let createdTxId: string | undefined;
@@ -405,6 +489,53 @@ export class DebtsService {
         ...(createdTxId && !installment.transactionId ? { transactionId: createdTxId } : {}),
       },
     });
+
+    // Waterfall any overpayment automatically across subsequent unpaid installments
+    if (excessPayment > 0) {
+      const otherPending = debt.installments.filter(
+        (i) => i.id !== installment.id && i.status !== InstallmentStatus.PAID,
+      );
+
+      let lastTouchedId = installment.id;
+      let lastTouchedPaid = newPaid;
+
+      for (const nextInst of otherPending) {
+        if (excessPayment <= 0) break;
+        const nextExpected = Number(nextInst.expectedAmount);
+        const nextAlreadyPaid = Number(nextInst.paidAmount);
+        const nextRemaining = this.round2(Math.max(nextExpected - nextAlreadyPaid, 0));
+        if (nextRemaining <= 0) continue;
+
+        const applied = this.round2(Math.min(excessPayment, nextRemaining));
+        const updatedPaid = this.round2(nextAlreadyPaid + applied);
+        const updatedStatus =
+          updatedPaid >= nextExpected ? InstallmentStatus.PAID : InstallmentStatus.PARTIAL;
+
+        await this.prisma.debtInstallment.update({
+          where: { id: nextInst.id },
+          data: {
+            paidAmount: updatedPaid,
+            status: updatedStatus,
+            ...(createdTxId && !nextInst.transactionId ? { transactionId: createdTxId } : {}),
+          },
+        });
+
+        excessPayment = this.round2(excessPayment - applied);
+        lastTouchedId = nextInst.id;
+        lastTouchedPaid = updatedPaid;
+      }
+
+      // If payment exceeded the entire remaining debt, preserve full paid amount on the last touched installment
+      if (excessPayment > 0) {
+        await this.prisma.debtInstallment.update({
+          where: { id: lastTouchedId },
+          data: {
+            paidAmount: this.round2(lastTouchedPaid + excessPayment),
+            status: InstallmentStatus.PAID,
+          },
+        });
+      }
+    }
 
     const refreshed = await this.prisma.debtLoan.findUniqueOrThrow({
       where: { id: debt.id },

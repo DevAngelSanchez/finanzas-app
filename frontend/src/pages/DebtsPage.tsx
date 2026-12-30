@@ -125,17 +125,30 @@ export default function DebtsPage() {
     const prevCurrency = editCurrency;
     setEditCurrency(nextCurrency);
 
-    // Convert pending installments & total using latest rates
+    // Convert all installments (including already-paid amounts) using latest rates
     let lastRateUsed = 0;
     const convertedRows = editInstallments.map((row) => {
       const currentAmt = parseDecimal(row.expectedAmount);
-      if (!Number.isFinite(currentAmt) || currentAmt <= 0 || row.paidAmount > 0) {
-        return row;
+      let nextExpectedStr = row.expectedAmount;
+      let nextPaid = row.paidAmount;
+
+      if (Number.isFinite(currentAmt) && currentAmt > 0) {
+        const conv = convertCurrencyAmount(currentAmt, prevCurrency, nextCurrency, rates);
+        if (conv) {
+          lastRateUsed = conv.rateUsed;
+          nextExpectedStr = formatNumberForInput(conv.converted);
+        }
       }
-      const conv = convertCurrencyAmount(currentAmt, prevCurrency, nextCurrency, rates);
-      if (!conv) return row;
-      lastRateUsed = conv.rateUsed;
-      return { ...row, expectedAmount: formatNumberForInput(conv.converted) };
+
+      if (row.paidAmount > 0) {
+        const convPaid = convertCurrencyAmount(row.paidAmount, prevCurrency, nextCurrency, rates);
+        if (convPaid) {
+          lastRateUsed = convPaid.rateUsed;
+          nextPaid = convPaid.converted;
+        }
+      }
+
+      return { ...row, expectedAmount: nextExpectedStr, paidAmount: nextPaid };
     });
 
     setEditInstallments(convertedRows);
@@ -154,9 +167,9 @@ export default function DebtsPage() {
     const nextTotal = parseDecimal(formatted);
     if (!Number.isFinite(nextTotal) || nextTotal <= 0) return;
 
-    const paidFixed = editInstallments
-      .filter((r) => r.paidAmount > 0 && r.paidAmount >= parseDecimal(r.expectedAmount))
-      .reduce((acc, r) => acc + (parseDecimal(r.expectedAmount) || 0), 0);
+    const totalAlreadyPaid = Math.round(
+      editInstallments.reduce((acc, r) => acc + r.paidAmount, 0) * 100,
+    ) / 100;
 
     const editableIndices = editInstallments
       .map((r, idx) =>
@@ -165,7 +178,8 @@ export default function DebtsPage() {
       .filter((idx) => idx >= 0);
 
     if (editableIndices.length === 0) return;
-    const remainingToDistribute = Math.max(nextTotal - paidFixed, 0.01);
+
+    const remainingToDistribute = Math.max(Math.round((nextTotal - totalAlreadyPaid) * 100) / 100, 0);
     const baseEach = Math.floor((remainingToDistribute / editableIndices.length) * 100) / 100;
     const remainder =
       Math.round((remainingToDistribute - baseEach * editableIndices.length) * 100) / 100;
@@ -174,8 +188,9 @@ export default function DebtsPage() {
       prev.map((row, idx) => {
         const pos = editableIndices.indexOf(idx);
         if (pos === -1) return row;
-        const val =
+        const share =
           pos === editableIndices.length - 1 ? Math.round((baseEach + remainder) * 100) / 100 : baseEach;
+        const val = Math.round((row.paidAmount + share) * 100) / 100;
         return { ...row, expectedAmount: formatNumberForInput(val) };
       }),
     );
@@ -192,15 +207,26 @@ export default function DebtsPage() {
       paidAmount: inst.paidAmount,
     }));
 
+    let totalExpected = 0;
+    let totalPaid = 0;
     for (const inst of parsedInstallments) {
-      if (!Number.isFinite(inst.expectedAmount) || inst.expectedAmount <= 0) {
-        setEditError('Cada cuota debe tener un monto válido mayor a 0.');
+      if (!Number.isFinite(inst.expectedAmount) || inst.expectedAmount < 0) {
+        setEditError('Cada cuota debe tener un monto válido.');
         return;
       }
-      if (inst.expectedAmount < inst.paidAmount) {
-        setEditError('El monto de una cuota no puede ser menor a lo ya pagado.');
-        return;
-      }
+      totalExpected += inst.expectedAmount;
+      totalPaid += inst.paidAmount;
+    }
+
+    if (totalExpected <= 0) {
+      setEditError('El monto total debe ser mayor a 0.');
+      return;
+    }
+    if (totalExpected + 0.01 < totalPaid) {
+      setEditError(
+        `El monto total (${formatMoney(totalExpected, editCurrency)}) no puede ser menor a lo ya abonado (${formatMoney(totalPaid, editCurrency)}).`,
+      );
+      return;
     }
 
     setEditError(null);
@@ -528,6 +554,16 @@ export default function DebtsPage() {
                 }}
                 className="neu-input tabular-nums h-11 w-full rounded-xl px-3.5 text-base font-semibold"
               />
+              {parseDecimal(payAmount) > payingTarget.remaining + 0.005 && (
+                <p className="mt-1 text-[11px] text-sky-700 dark:text-sky-400">
+                  El excedente (
+                  {formatMoney(
+                    Math.round((parseDecimal(payAmount) - payingTarget.remaining) * 100) / 100,
+                    payingTarget.currency,
+                  )}
+                  ) se aplicará automáticamente a las siguientes cuotas pendientes.
+                </p>
+              )}
             </div>
 
             {isPayCrossCurrency && (
@@ -1032,6 +1068,19 @@ export default function DebtsPage() {
                 {editConversionNote}
               </p>
             )}
+            {(() => {
+              const totalPaidNow =
+                Math.round(editInstallments.reduce((acc, r) => acc + r.paidAmount, 0) * 100) / 100;
+              if (totalPaidNow <= 0) return null;
+              const currentTotalNum = parseDecimal(editTotalAmount) || 0;
+              const newRem = Math.max(Math.round((currentTotalNum - totalPaidNow) * 100) / 100, 0);
+              return (
+                <p className="tabular-nums mt-1 text-[11px] text-slate-500">
+                  Ya abonado: <strong>{formatMoney(totalPaidNow, editCurrency)}</strong> · Nuevo
+                  restante: <strong>{formatMoney(newRem, editCurrency)}</strong>
+                </p>
+              );
+            })()}
           </div>
 
           <div>
@@ -1058,9 +1107,16 @@ export default function DebtsPage() {
                     key={inst.id}
                     className="neu-inset-sm grid grid-cols-12 items-center gap-2 rounded-2xl p-2.5 text-xs"
                   >
-                    <span className="col-span-2 font-semibold text-slate-600 dark:text-slate-300">
-                      #{idx + 1}
-                    </span>
+                    <div className="col-span-2 leading-tight">
+                      <span className="font-semibold text-slate-600 dark:text-slate-300">
+                        #{idx + 1}
+                      </span>
+                      {inst.paidAmount > 0 && (
+                        <span className="tabular-nums block text-[10px] text-emerald-600 dark:text-emerald-400">
+                          {isFullyPaid ? 'Pagada' : `Abon: ${formatNumberForInput(inst.paidAmount)}`}
+                        </span>
+                      )}
+                    </div>
                     <input
                       type="date"
                       required
