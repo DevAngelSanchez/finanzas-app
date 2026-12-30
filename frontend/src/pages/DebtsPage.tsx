@@ -1,22 +1,30 @@
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type ChangeEvent, type FormEvent } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import { CalendarClock, Check, Pencil, Plus, Trash2, X } from 'lucide-react';
+import { CalendarClock, Check, ImagePlus, Pencil, Plus, Trash2, X } from 'lucide-react';
 import ConfirmModal from '../components/ConfirmModal';
 import MobileSheet from '../components/MobileSheet';
 import QuickDebtForm from '../components/QuickDebtForm';
 import ResponsiveModal from '../components/ResponsiveModal';
 import { useToast } from '../context/ToastContext';
-import { apiRequest } from '../lib/api';
+import { apiRequest, apiUpload } from '../lib/api';
 import { formatMoney } from '../lib/currency';
-import { parseDecimal, sanitizeDecimalInput } from '../lib/number';
+import {
+  convertCurrencyAmount,
+  formatDebtStatus,
+  formatInstallmentStatus,
+} from '../lib/debtStatus';
+import { formatNumberForInput, parseDecimal, sanitizeDecimalInput } from '../lib/number';
 import {
   invalidateAfterDebtChange,
   useAccountsQuery,
   useContactsQuery,
   useDebtScheduleQuery,
   useDebtsQuery,
+  useLatestRatesQuery,
 } from '../lib/queries';
 import type { Currency, DebtDirection, DebtLoan } from '../types';
+
+const CURRENCIES: Currency[] = ['USD', 'VES', 'USDT', 'EUR'];
 
 export default function DebtsPage() {
   const toast = useToast();
@@ -33,16 +41,27 @@ export default function DebtsPage() {
   const { data: schedule = [] } = useDebtScheduleQuery();
   const { data: contacts = [] } = useContactsQuery();
   const { data: accounts = [] } = useAccountsQuery();
+  const { data: rates = null } = useLatestRatesQuery();
 
   const [payingTarget, setPayingTarget] = useState<{
     debtId: string;
     installmentId: string;
     remaining: number;
     currency: Currency;
+    direction: DebtDirection;
     label: string;
   } | null>(null);
   const [payAmount, setPayAmount] = useState('');
+  const [payCurrency, setPayCurrency] = useState<Currency>('USD');
+  const [payReceivedAmount, setPayReceivedAmount] = useState('');
+  const [payReceivedEdited, setPayReceivedEdited] = useState(false);
+  const [payManualRate, setPayManualRate] = useState('');
   const [payAccountId, setPayAccountId] = useState('');
+  const [payDate, setPayDate] = useState(() => new Date().toISOString().slice(0, 10));
+  const [payReference, setPayReference] = useState('');
+  const [payNotes, setPayNotes] = useState('');
+  const [payReceiptFile, setPayReceiptFile] = useState<File | null>(null);
+  const [payReceiptPreview, setPayReceiptPreview] = useState<string | null>(null);
   const [paying, setPaying] = useState(false);
 
   // Edit debt & schedule modal state
@@ -50,28 +69,116 @@ export default function DebtsPage() {
   const [editDirection, setEditDirection] = useState<DebtDirection>('I_OWE');
   const [editContactId, setEditContactId] = useState('');
   const [editCurrency, setEditCurrency] = useState<Currency>('USD');
+  const [editTotalAmount, setEditTotalAmount] = useState('');
   const [editNotes, setEditNotes] = useState('');
+  const [editConversionNote, setEditConversionNote] = useState<string | null>(null);
   const [editInstallments, setEditInstallments] = useState<
     Array<{ id: string; scheduledDate: string; expectedAmount: string; paidAmount: number }>
   >([]);
   const [savingEdit, setSavingEdit] = useState(false);
   const [editError, setEditError] = useState<string | null>(null);
 
+  const isPayCrossCurrency = Boolean(payingTarget && payCurrency !== payingTarget.currency);
+
+  // Auto-calculate equivalent payment amount when currency differs from debt currency
+  useEffect(() => {
+    if (!payingTarget || !isPayCrossCurrency || payReceivedEdited) return;
+    const amt = parseDecimal(payAmount);
+    const manRate = payManualRate ? parseDecimal(payManualRate) : undefined;
+    if (!Number.isFinite(amt) || amt <= 0) {
+      setPayReceivedAmount('');
+      return;
+    }
+    const conv = convertCurrencyAmount(
+      amt,
+      payingTarget.currency,
+      payCurrency,
+      rates,
+      manRate && Number.isFinite(manRate) ? manRate : undefined,
+    );
+    if (conv) {
+      setPayReceivedAmount(formatNumberForInput(conv.converted));
+    }
+  }, [payingTarget, isPayCrossCurrency, payAmount, payCurrency, payManualRate, rates, payReceivedEdited]);
+
   const openEditDebt = (debt: DebtLoan) => {
     setEditingDebt(debt);
     setEditDirection(debt.direction);
     setEditContactId(debt.contact.id);
     setEditCurrency(debt.currency);
+    setEditTotalAmount(formatNumberForInput(debt.principalAmount));
     setEditNotes(debt.notes ?? '');
+    setEditConversionNote(null);
     setEditInstallments(
       debt.installments.map((inst) => ({
         id: inst.id,
         scheduledDate: inst.scheduledDate,
-        expectedAmount: String(inst.expectedAmount),
+        expectedAmount: formatNumberForInput(inst.expectedAmount),
         paidAmount: inst.paidAmount,
       })),
     );
     setEditError(null);
+  };
+
+  const handleEditCurrencyChange = (nextCurrency: Currency) => {
+    if (nextCurrency === editCurrency) return;
+    const prevCurrency = editCurrency;
+    setEditCurrency(nextCurrency);
+
+    // Convert pending installments & total using latest rates
+    let lastRateUsed = 0;
+    const convertedRows = editInstallments.map((row) => {
+      const currentAmt = parseDecimal(row.expectedAmount);
+      if (!Number.isFinite(currentAmt) || currentAmt <= 0 || row.paidAmount > 0) {
+        return row;
+      }
+      const conv = convertCurrencyAmount(currentAmt, prevCurrency, nextCurrency, rates);
+      if (!conv) return row;
+      lastRateUsed = conv.rateUsed;
+      return { ...row, expectedAmount: formatNumberForInput(conv.converted) };
+    });
+
+    setEditInstallments(convertedRows);
+    const nextSum = convertedRows.reduce((acc, r) => acc + (parseDecimal(r.expectedAmount) || 0), 0);
+    setEditTotalAmount(formatNumberForInput(Math.round(nextSum * 100) / 100));
+    setEditConversionNote(
+      lastRateUsed > 0
+        ? `Montos convertidos de ${prevCurrency} a ${nextCurrency} (tasa ref. ${lastRateUsed.toFixed(2)}). Puedes ajustarlos manualmente.`
+        : null,
+    );
+  };
+
+  const handleEditTotalChange = (raw: string) => {
+    const formatted = sanitizeDecimalInput(raw);
+    setEditTotalAmount(formatted);
+    const nextTotal = parseDecimal(formatted);
+    if (!Number.isFinite(nextTotal) || nextTotal <= 0) return;
+
+    const paidFixed = editInstallments
+      .filter((r) => r.paidAmount > 0 && r.paidAmount >= parseDecimal(r.expectedAmount))
+      .reduce((acc, r) => acc + (parseDecimal(r.expectedAmount) || 0), 0);
+
+    const editableIndices = editInstallments
+      .map((r, idx) =>
+        r.paidAmount > 0 && r.paidAmount >= parseDecimal(r.expectedAmount) ? -1 : idx,
+      )
+      .filter((idx) => idx >= 0);
+
+    if (editableIndices.length === 0) return;
+    const remainingToDistribute = Math.max(nextTotal - paidFixed, 0.01);
+    const baseEach = Math.floor((remainingToDistribute / editableIndices.length) * 100) / 100;
+    const remainder =
+      Math.round((remainingToDistribute - baseEach * editableIndices.length) * 100) / 100;
+
+    setEditInstallments((prev) =>
+      prev.map((row, idx) => {
+        const pos = editableIndices.indexOf(idx);
+        if (pos === -1) return row;
+        const val =
+          pos === editableIndices.length - 1 ? Math.round((baseEach + remainder) * 100) / 100 : baseEach;
+        return { ...row, expectedAmount: formatNumberForInput(val) };
+      }),
+    );
   };
 
   const handleUpdateDebt = async (e: FormEvent) => {
@@ -128,10 +235,29 @@ export default function DebtsPage() {
     installmentId: string,
     remaining: number,
     curr: Currency,
+    direction: DebtDirection,
     label: string,
   ) => {
-    setPayingTarget({ debtId, installmentId, remaining, currency: curr, label });
-    setPayAmount(String(remaining));
+    setPayingTarget({ debtId, installmentId, remaining, currency: curr, direction, label });
+    setPayAmount(formatNumberForInput(remaining));
+    setPayCurrency(curr);
+    setPayReceivedAmount('');
+    setPayReceivedEdited(false);
+    setPayManualRate('');
+    setPayAccountId('');
+    setPayDate(new Date().toISOString().slice(0, 10));
+    setPayReference('');
+    setPayNotes('');
+    setPayReceiptFile(null);
+    setPayReceiptPreview(null);
+    setError(null);
+  };
+
+  const handlePayReceiptSelect = (e: ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setPayReceiptFile(file);
+    setPayReceiptPreview(URL.createObjectURL(file));
   };
 
   const handleConfirmPay = async (e: FormEvent) => {
@@ -139,26 +265,51 @@ export default function DebtsPage() {
     if (!payingTarget) return;
     const parsed = parseDecimal(payAmount);
     if (!Number.isFinite(parsed) || parsed <= 0) {
-      setError('Ingresa un monto de pago válido.');
+      setError('Ingresa un monto de abono válido.');
       return;
     }
+
+    const parsedReceived = isPayCrossCurrency ? parseDecimal(payReceivedAmount) : undefined;
+    if (isPayCrossCurrency && (!Number.isFinite(parsedReceived) || (parsedReceived ?? 0) <= 0)) {
+      setError(`Ingresa el monto real en ${payCurrency}.`);
+      return;
+    }
+
+    const parsedRate = payManualRate ? parseDecimal(payManualRate) : undefined;
 
     setPaying(true);
     setError(null);
     try {
+      let receiptId: string | undefined;
+      if (payReceiptFile) {
+        const formData = new FormData();
+        formData.append('file', payReceiptFile);
+        const uploaded = await apiUpload<{ id: string }>('/receipts/upload', formData);
+        receiptId = uploaded.id;
+      }
+
       await apiRequest(
         `/debts/${payingTarget.debtId}/installments/${payingTarget.installmentId}/pay`,
         {
           method: 'POST',
           body: JSON.stringify({
             amount: parsed,
+            paymentCurrency: payCurrency,
+            paymentAmount: isPayCrossCurrency ? parsedReceived : undefined,
+            paymentDate: payDate,
             accountId: payAccountId || undefined,
+            manualRate: parsedRate && Number.isFinite(parsedRate) ? parsedRate : undefined,
+            reference: payReference.trim() || undefined,
+            notes: payNotes.trim() || undefined,
+            receiptId,
             createTransaction: true,
           }),
         },
       );
       setPayingTarget(null);
       setPayAmount('');
+      setPayReceiptFile(null);
+      setPayReceiptPreview(null);
       await invalidateAfterDebtChange(queryClient);
       toast.success('Abono registrado correctamente.');
     } catch (err) {
@@ -301,35 +452,33 @@ export default function DebtsPage() {
         />
       </MobileSheet>
 
-      {/* Payment Modal (Animated Mobile Sheet + Desktop Modal) */}
+      {/* Payment Modal (Multi-currency + Reference + Optional Receipt Photo) */}
       <ResponsiveModal
         open={Boolean(payingTarget)}
-        title="Registrar abono / pago"
+        title={
+          payingTarget?.direction === 'I_OWE' ? 'Registrar pago de deuda' : 'Registrar cobro de préstamo'
+        }
         subtitle={payingTarget?.label}
         onClose={() => setPayingTarget(null)}
         maxWidthClass="md:max-w-md"
       >
         {payingTarget && (
-          <form onSubmit={handleConfirmPay} className="space-y-4">
+          <form onSubmit={handleConfirmPay} className="space-y-3.5">
             <div>
               <label className="mb-1 block text-xs text-slate-500">
-                Monto ({payingTarget.currency})
+                Cuenta donde {payingTarget.direction === 'I_OWE' ? 'sale' : 'entra'} el dinero (opcional)
               </label>
-              <input
-                type="text"
-                inputMode="decimal"
-                required
-                value={payAmount}
-                onChange={(e) => setPayAmount(sanitizeDecimalInput(e.target.value))}
-                className="neu-input h-11 w-full rounded-xl px-3.5 text-base font-semibold"
-              />
-            </div>
-
-            <div>
-              <label className="mb-1 block text-xs text-slate-500">Cuenta (opcional)</label>
               <select
                 value={payAccountId}
-                onChange={(e) => setPayAccountId(e.target.value)}
+                onChange={(e) => {
+                  const id = e.target.value;
+                  setPayAccountId(id);
+                  const acc = accounts.find((a) => a.id === id);
+                  if (acc) {
+                    setPayCurrency(acc.currency);
+                    setPayReceivedEdited(false);
+                  }
+                }}
                 className="neu-input h-11 w-full rounded-xl px-3 text-sm"
               >
                 <option value="">Sin especificar</option>
@@ -341,13 +490,171 @@ export default function DebtsPage() {
               </select>
             </div>
 
+            <div className="space-y-1.5">
+              <label className="block text-xs text-slate-500">Moneda del pago</label>
+              <div className="grid grid-cols-4 gap-1.5">
+                {CURRENCIES.map((c) => (
+                  <button
+                    key={c}
+                    type="button"
+                    onClick={() => {
+                      setPayCurrency(c);
+                      setPayReceivedEdited(false);
+                    }}
+                    className={`min-h-[36px] rounded-xl text-xs font-bold transition ${
+                      payCurrency === c
+                        ? 'neu-inset text-slate-900 dark:text-white'
+                        : 'neu-btn text-slate-500 dark:text-slate-400'
+                    }`}
+                  >
+                    {c}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div>
+              <label className="mb-1 block text-xs text-slate-500">
+                Monto abonado a la deuda ({payingTarget.currency})
+              </label>
+              <input
+                type="text"
+                inputMode="decimal"
+                required
+                value={payAmount}
+                onChange={(e) => {
+                  setPayAmount(sanitizeDecimalInput(e.target.value));
+                  setPayReceivedEdited(false);
+                }}
+                className="neu-input tabular-nums h-11 w-full rounded-xl px-3.5 text-base font-semibold"
+              />
+            </div>
+
+            {isPayCrossCurrency && (
+              <div className="neu-inset-sm space-y-2.5 rounded-2xl p-3.5">
+                <p className="text-[11px] font-semibold text-slate-700 dark:text-slate-200">
+                  Equivalencia en {payCurrency} (se registrará en tu cuenta)
+                </p>
+                <div className="grid grid-cols-2 gap-2.5">
+                  <div>
+                    <label className="mb-1 block text-[11px] text-slate-500">
+                      Monto real ({payCurrency})
+                    </label>
+                    <input
+                      type="text"
+                      inputMode="decimal"
+                      required
+                      value={payReceivedAmount}
+                      onChange={(e) => {
+                        setPayReceivedEdited(true);
+                        setPayReceivedAmount(sanitizeDecimalInput(e.target.value));
+                      }}
+                      placeholder="0,00"
+                      className="neu-input tabular-nums h-10 w-full rounded-xl px-3 text-sm font-bold"
+                    />
+                  </div>
+                  <div>
+                    <label className="mb-1 block text-[11px] text-slate-500">
+                      Tasa manual (opcional)
+                    </label>
+                    <input
+                      type="text"
+                      inputMode="decimal"
+                      value={payManualRate}
+                      onChange={(e) => {
+                        setPayManualRate(sanitizeDecimalInput(e.target.value));
+                        setPayReceivedEdited(false);
+                      }}
+                      placeholder="Tasa del día"
+                      className="neu-input tabular-nums h-10 w-full rounded-xl px-3 text-sm"
+                    />
+                  </div>
+                </div>
+              </div>
+            )}
+
+            <div className="grid grid-cols-2 gap-2.5">
+              <div>
+                <label className="mb-1 block text-xs text-slate-500">Fecha</label>
+                <input
+                  type="date"
+                  required
+                  value={payDate}
+                  onChange={(e) => setPayDate(e.target.value)}
+                  className="neu-input h-10 w-full rounded-xl px-2.5 text-xs"
+                />
+              </div>
+              <div>
+                <label className="mb-1 block text-xs text-slate-500">Referencia (opcional)</label>
+                <input
+                  type="text"
+                  value={payReference}
+                  onChange={(e) => setPayReference(e.target.value)}
+                  placeholder="Nro. operación"
+                  className="neu-input h-10 w-full rounded-xl px-3 text-xs"
+                />
+              </div>
+            </div>
+
+            <div>
+              <label className="mb-1 block text-xs text-slate-500">Nota (opcional)</label>
+              <input
+                type="text"
+                value={payNotes}
+                onChange={(e) => setPayNotes(e.target.value)}
+                placeholder="Ej. Pago Móvil cuota 1"
+                className="neu-input h-10 w-full rounded-xl px-3 text-xs"
+              />
+            </div>
+
+            <div>
+              <label className="mb-1 block text-xs text-slate-500">
+                Comprobante / imagen (opcional)
+              </label>
+              {payReceiptPreview ? (
+                <div className="neu-inset-sm flex items-center justify-between gap-2 rounded-xl p-2">
+                  <img
+                    src={payReceiptPreview}
+                    alt="Comprobante"
+                    className="h-12 w-12 rounded-lg object-cover"
+                  />
+                  <span className="truncate text-xs text-slate-600 dark:text-slate-300">
+                    {payReceiptFile?.name}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setPayReceiptFile(null);
+                      setPayReceiptPreview(null);
+                    }}
+                    className="neu-btn rounded-full p-1 text-slate-500"
+                  >
+                    <X className="h-3.5 w-3.5" />
+                  </button>
+                </div>
+              ) : (
+                <label className="neu-btn flex h-10 cursor-pointer items-center justify-center gap-2 rounded-xl text-xs font-semibold text-slate-600 dark:text-slate-300">
+                  <input
+                    type="file"
+                    accept="image/*"
+                    onChange={handlePayReceiptSelect}
+                    className="hidden"
+                  />
+                  <ImagePlus className="h-4 w-4" />
+                  Adjuntar foto de comprobante
+                </label>
+              )}
+            </div>
+
+            {error && <p className="text-xs font-medium text-rose-600 dark:text-rose-400">{error}</p>}
+
             <button
               type="submit"
               disabled={paying}
-              className="neu-btn-primary flex min-h-[48px] w-full items-center justify-center gap-2 rounded-2xl text-sm font-semibold"
+              className="neu-btn-primary flex min-h-[48px] w-full items-center justify-center gap-2 rounded-2xl text-sm font-semibold disabled:opacity-60"
             >
               <Check className="h-4 w-4" />
-              {paying ? 'Registrando...' : 'Confirmar pago'}
+              {paying ? 'Registrando...' : 'Confirmar abono'}
             </button>
           </form>
         )}
@@ -389,7 +696,9 @@ export default function DebtsPage() {
                         <span className="neu-inset-sm rounded-full px-2.5 py-0.5 text-[11px] font-semibold text-slate-700 dark:text-slate-200">
                           {debt.direction === 'I_OWE' ? 'Debo' : 'Me deben'}
                         </span>
-                        <span className="text-xs text-slate-500">{debt.status}</span>
+                        <span className="text-xs text-slate-500">
+                          {formatDebtStatus(debt.status)}
+                        </span>
                       </div>
                       <h2 className="mt-2 text-base font-bold text-slate-800 dark:text-white">
                         {debt.contact.name}
@@ -450,7 +759,9 @@ export default function DebtsPage() {
                           <span className="font-semibold text-slate-800 dark:text-slate-100">
                             Cuota {idx + 1} · {inst.scheduledDate}
                           </span>
-                          <span className="ml-2 text-[11px] text-slate-500">{inst.status}</span>
+                          <span className="ml-2 text-[11px] text-slate-500">
+                            {formatInstallmentStatus(inst.status)}
+                          </span>
                         </div>
                         <div className="flex items-center gap-2.5">
                           <span className="tabular-nums text-slate-700 dark:text-slate-200">
@@ -465,6 +776,7 @@ export default function DebtsPage() {
                                   inst.id,
                                   inst.remainingAmount,
                                   debt.currency,
+                                  debt.direction,
                                   `${debt.contact.name} — Cuota ${idx + 1} (${inst.scheduledDate})`,
                                 )
                               }
@@ -502,7 +814,9 @@ export default function DebtsPage() {
                             : 'text-slate-600 dark:text-slate-300'
                         }`}
                       >
-                        {item.status === 'OVERDUE' ? 'Vencido' : item.scheduledDate}
+                        {item.status === 'OVERDUE' || item.status === 'PARTIAL'
+                          ? formatInstallmentStatus(item.status)
+                          : item.scheduledDate}
                       </span>
                       <p className="mt-1.5 text-sm font-bold text-slate-800 dark:text-white">
                         {item.contact.name}
@@ -536,6 +850,7 @@ export default function DebtsPage() {
                           item.id,
                           item.remainingAmount,
                           item.currency,
+                          item.direction,
                           `${item.contact.name} (${item.scheduledDate})`,
                         )
                       }
@@ -592,7 +907,7 @@ export default function DebtsPage() {
                               : 'text-slate-600 dark:text-slate-300'
                           }`}
                         >
-                          {item.status === 'OVERDUE' ? 'Vencido' : item.status}
+                          {formatInstallmentStatus(item.status)}
                         </span>
                       </td>
                       <td className="tabular-nums px-4 py-3 text-right font-bold text-slate-900 dark:text-white">
@@ -618,6 +933,7 @@ export default function DebtsPage() {
                                 item.id,
                                 item.remainingAmount,
                                 item.currency,
+                                item.direction,
                                 `${item.contact.name} (${item.scheduledDate})`,
                               )
                             }
@@ -689,7 +1005,7 @@ export default function DebtsPage() {
               <label className="mb-1 block text-xs text-slate-500">Moneda</label>
               <select
                 value={editCurrency}
-                onChange={(e) => setEditCurrency(e.target.value as Currency)}
+                onChange={(e) => handleEditCurrencyChange(e.target.value as Currency)}
                 className="neu-input h-11 w-full rounded-xl px-3 text-sm"
               >
                 <option value="USD">USD ($)</option>
@@ -698,6 +1014,24 @@ export default function DebtsPage() {
                 <option value="EUR">EUR (€)</option>
               </select>
             </div>
+          </div>
+
+          <div>
+            <label className="mb-1 block text-xs text-slate-500">
+              Monto total ({editCurrency})
+            </label>
+            <input
+              type="text"
+              inputMode="decimal"
+              value={editTotalAmount}
+              onChange={(e) => handleEditTotalChange(e.target.value)}
+              className="neu-input tabular-nums h-11 w-full rounded-xl px-3.5 text-base font-bold"
+            />
+            {editConversionNote && (
+              <p className="mt-1 text-[11px] text-sky-700 dark:text-sky-400">
+                {editConversionNote}
+              </p>
+            )}
           </div>
 
           <div>
@@ -747,15 +1081,20 @@ export default function DebtsPage() {
                       required
                       disabled={isFullyPaid}
                       value={inst.expectedAmount}
-                      onChange={(e) =>
-                        setEditInstallments((prev) =>
-                          prev.map((row) =>
-                            row.id === inst.id
-                              ? { ...row, expectedAmount: sanitizeDecimalInput(e.target.value) }
-                              : row,
-                          ),
-                        )
-                      }
+                      onChange={(e) => {
+                        const sanitized = sanitizeDecimalInput(e.target.value);
+                        setEditInstallments((prev) => {
+                          const next = prev.map((row) =>
+                            row.id === inst.id ? { ...row, expectedAmount: sanitized } : row,
+                          );
+                          const nextSum = next.reduce(
+                            (acc, row) => acc + (parseDecimal(row.expectedAmount) || 0),
+                            0,
+                          );
+                          setEditTotalAmount(formatNumberForInput(Math.round(nextSum * 100) / 100));
+                          return next;
+                        });
+                      }}
                       className="neu-input tabular-nums col-span-5 h-9 rounded-xl px-2.5 text-right text-xs font-semibold disabled:opacity-50"
                     />
                   </div>

@@ -50,6 +50,18 @@ export class ReceiptsController {
     return this.receiptsService.scanReceipt(user.userId, file);
   }
 
+  @Post('upload')
+  @UseInterceptors(
+    FileInterceptor('file', {
+      limits: { fileSize: 10 * 1024 * 1024 },
+    }),
+  )
+  @ApiConsumes('multipart/form-data')
+  @ApiOperation({ summary: 'Subir imagen de comprobante como referencia sin análisis IA' })
+  uploadOnly(@CurrentUser() user: AuthUser, @UploadedFile() file: UploadedReceiptFile) {
+    return this.receiptsService.uploadReceiptOnly(user.userId, file);
+  }
+
   @Post(':id/confirm')
   @ApiOperation({ summary: 'Confirmar borrador de recibo IA y guardar como movimiento' })
   confirm(

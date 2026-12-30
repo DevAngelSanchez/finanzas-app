@@ -10,6 +10,7 @@ import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import { apiRequest } from '../lib/api';
 import { formatMoney } from '../lib/currency';
+import { formatInstallmentStatus } from '../lib/debtStatus';
 import {
   invalidateAfterAccountChange,
   invalidateAfterCategoryChange,
@@ -409,7 +410,7 @@ export default function DashboardPage() {
                         item.status === 'OVERDUE' ? 'text-rose-600 dark:text-rose-400' : 'text-slate-500'
                       }`}
                     >
-                      {item.status === 'OVERDUE' ? 'Vencido' : 'Programado'}
+                      {formatInstallmentStatus(item.status)}
                     </p>
                   </div>
                 </div>

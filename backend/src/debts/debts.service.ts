@@ -343,17 +343,55 @@ export class DebtsService {
     if (dto.createTransaction !== false) {
       const txType =
         debt.direction === DebtDirection.I_OWE ? TransactionType.EXPENSE : TransactionType.INCOME;
-      const actionLabel = debt.direction === DebtDirection.I_OWE ? 'Pago de deuda a' : 'Cobro de préstamo de';
+      const actionLabel =
+        debt.direction === DebtDirection.I_OWE ? 'Pago de deuda a' : 'Cobro de préstamo de';
+
+      const paymentDate = dto.paymentDate ? new Date(`${dto.paymentDate.slice(0, 10)}T12:00:00.000Z`) : new Date();
+      let txCurrency: Currency = dto.paymentCurrency ?? debt.currency;
+      let txAmount = dto.amount;
+      let effectiveManualRate = dto.manualRate;
+
+      if (txCurrency !== debt.currency) {
+        if (dto.paymentAmount && dto.paymentAmount > 0) {
+          txAmount = this.round2(dto.paymentAmount);
+          if (!effectiveManualRate) {
+            if (
+              txCurrency === Currency.VES &&
+              (debt.currency === Currency.USD || debt.currency === Currency.USDT)
+            ) {
+              effectiveManualRate = Math.round((txAmount / dto.amount) * 10000) / 10000;
+            } else if (
+              debt.currency === Currency.VES &&
+              (txCurrency === Currency.USD || txCurrency === Currency.USDT)
+            ) {
+              effectiveManualRate = Math.round((dto.amount / txAmount) * 10000) / 10000;
+            }
+          }
+        } else {
+          const conv = await this.transactionsService.resolveHistoricalConversion(
+            dto.amount,
+            debt.currency,
+            paymentDate,
+            dto.manualRate,
+          );
+          txAmount = txCurrency === Currency.VES ? conv.amountVes : conv.amountUsd;
+        }
+      }
+
+      const descBase = `${actionLabel} ${debt.contact.name}`;
+      const description = dto.notes?.trim() ? `${descBase} · ${dto.notes.trim()}` : descBase;
 
       const tx = await this.transactionsService.create(userId, {
         type: txType,
-        originalAmount: dto.amount,
-        originalCurrency: debt.currency,
+        originalAmount: txAmount,
+        originalCurrency: txCurrency,
         transactionDate: dto.paymentDate ? `${dto.paymentDate.slice(0, 10)}T12:00:00.000Z` : undefined,
-        description: `${actionLabel} ${debt.contact.name}`,
+        description,
+        reference: dto.reference?.trim() || undefined,
+        receiptId: dto.receiptId || undefined,
         accountId: dto.accountId,
         contactId: debt.contactId,
-        manualRate: dto.manualRate,
+        manualRate: effectiveManualRate,
       });
 
       createdTxId = tx.id;

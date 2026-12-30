@@ -299,4 +299,72 @@ describe('DebtsService', () => {
     expect(result.notes).toBe('Nota actualizada');
     expect(result.installments[0].scheduledDate).toBe('2027-02-10');
   });
+
+  it('records cross-currency debt payment (16.70 USDT received as 918.50 VES in BDV) with reference', async () => {
+    const baseDebt = {
+      id: 'debt-usdt',
+      userId: 'u-1',
+      contactId: 'c-1',
+      direction: DebtDirection.OWED_TO_ME,
+      principalAmount: '100.25',
+      currency: Currency.USDT,
+      amountUsdSnapshot: '100.25',
+      status: DebtStatus.ACTIVE,
+      startDate: new Date('2026-12-01T00:00:00.000Z'),
+      dueDate: new Date('2027-01-01T00:00:00.000Z'),
+      notes: null,
+      contact: { id: 'c-1', name: 'Pedro', type: 'PERSON' },
+      installments: [
+        {
+          id: 'inst-1',
+          scheduledDate: new Date('2027-01-01T00:00:00.000Z'),
+          expectedAmount: '16.70',
+          paidAmount: '0.00',
+          status: InstallmentStatus.PENDING,
+          transactionId: null,
+        },
+      ],
+    };
+
+    prisma.debtLoan.findFirst.mockResolvedValue(baseDebt);
+    transactionsService.create.mockResolvedValue({ id: 'tx-ves-1' });
+    prisma.debtInstallment.update.mockResolvedValue({});
+    prisma.debtLoan.findUniqueOrThrow.mockResolvedValue({
+      ...baseDebt,
+      installments: [
+        {
+          ...baseDebt.installments[0],
+          paidAmount: '16.70',
+          status: InstallmentStatus.PAID,
+          transactionId: 'tx-ves-1',
+        },
+      ],
+    });
+    prisma.debtLoan.update.mockResolvedValue({ ...baseDebt, status: DebtStatus.PAID });
+
+    await service.payInstallment('u-1', 'debt-usdt', 'inst-1', {
+      amount: 16.7,
+      paymentCurrency: Currency.VES,
+      paymentAmount: 918.5,
+      accountId: 'acc-bdv',
+      reference: '008544',
+    });
+
+    expect(transactionsService.create).toHaveBeenCalledWith(
+      'u-1',
+      expect.objectContaining({
+        type: TransactionType.INCOME,
+        originalAmount: 918.5,
+        originalCurrency: Currency.VES,
+        accountId: 'acc-bdv',
+        reference: '008544',
+        manualRate: 55,
+      }),
+    );
+    expect(prisma.debtInstallment.update).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({ paidAmount: 16.7, status: InstallmentStatus.PAID }),
+      }),
+    );
+  });
 });

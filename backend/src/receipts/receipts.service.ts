@@ -319,6 +319,33 @@ export class ReceiptsService {
     return transaction;
   }
 
+  async uploadReceiptOnly(userId: string, file: UploadedReceiptFile) {
+    if (!file || !file.buffer?.length) {
+      throw new BadRequestException('Debes subir una imagen de comprobante.');
+    }
+
+    const allowedMimeTypes = ['image/jpeg', 'image/png', 'image/webp', 'image/heic', 'image/heif'];
+    if (!allowedMimeTypes.includes(file.mimetype)) {
+      throw new BadRequestException('Formato no soportado. Usa JPG, PNG o WEBP.');
+    }
+
+    const fileUrl = await this.saveFileLocally(file);
+    const receipt = await this.prisma.receipt.create({
+      data: {
+        userId,
+        fileUrl,
+        mimeType: file.mimetype,
+        status: ReceiptStatus.CONFIRMED,
+      },
+    });
+
+    return {
+      id: receipt.id,
+      fileUrl: receipt.fileUrl,
+      mimeType: receipt.mimeType,
+    };
+  }
+
   async findAll(userId: string) {
     const rows = await this.prisma.receipt.findMany({
       where: { userId },

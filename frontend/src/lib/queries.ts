@@ -134,6 +134,7 @@ export async function invalidateAfterDebtChange(qc: QueryClient) {
     qc.invalidateQueries({ queryKey: ['debts'] }),
     qc.invalidateQueries({ queryKey: ['transactions'] }),
     qc.invalidateQueries({ queryKey: ['analytics'] }),
+    qc.invalidateQueries({ queryKey: ['accounts'] }),
   ]);
 }
 
