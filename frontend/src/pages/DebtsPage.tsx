@@ -56,7 +56,7 @@ export default function DebtsPage() {
   const [payAmount, setPayAmount] = useState('');
   const [payCurrency, setPayCurrency] = useState<Currency>('USD');
   const [payReceivedAmount, setPayReceivedAmount] = useState('');
-  const [payReceivedEdited, setPayReceivedEdited] = useState(false);
+  const [payEditSource, setPayEditSource] = useState<'debt' | 'received'>('debt');
   const [payManualRate, setPayManualRate] = useState('');
   const [payAccountId, setPayAccountId] = useState('');
   const [payDate, setPayDate] = useState(() => new Date().toISOString().slice(0, 10));
@@ -83,26 +83,55 @@ export default function DebtsPage() {
 
   const isPayCrossCurrency = Boolean(payingTarget && payCurrency !== payingTarget.currency);
 
-  // Auto-calculate equivalent payment amount when currency differs from debt currency
+  // Bidirectional auto-conversion when payment currency differs from debt currency
   useEffect(() => {
-    if (!payingTarget || !isPayCrossCurrency || payReceivedEdited) return;
-    const amt = parseDecimal(payAmount);
+    if (!payingTarget || !isPayCrossCurrency) return;
     const manRate = payManualRate ? parseDecimal(payManualRate) : undefined;
-    if (!Number.isFinite(amt) || amt <= 0) {
-      setPayReceivedAmount('');
-      return;
+    const validManualRate = manRate && Number.isFinite(manRate) && manRate > 0 ? manRate : undefined;
+
+    if (payEditSource === 'debt') {
+      const amt = parseDecimal(payAmount);
+      if (!Number.isFinite(amt) || amt <= 0) {
+        setPayReceivedAmount('');
+        return;
+      }
+      const conv = convertCurrencyAmount(
+        amt,
+        payingTarget.currency,
+        payCurrency,
+        rates,
+        validManualRate,
+      );
+      if (conv) {
+        setPayReceivedAmount(formatNumberForInput(conv.converted));
+      }
+    } else {
+      const recAmt = parseDecimal(payReceivedAmount);
+      if (!Number.isFinite(recAmt) || recAmt <= 0) {
+        setPayAmount('');
+        return;
+      }
+      const conv = convertCurrencyAmount(
+        recAmt,
+        payCurrency,
+        payingTarget.currency,
+        rates,
+        validManualRate,
+      );
+      if (conv) {
+        setPayAmount(formatNumberForInput(conv.converted));
+      }
     }
-    const conv = convertCurrencyAmount(
-      amt,
-      payingTarget.currency,
-      payCurrency,
-      rates,
-      manRate && Number.isFinite(manRate) ? manRate : undefined,
-    );
-    if (conv) {
-      setPayReceivedAmount(formatNumberForInput(conv.converted));
-    }
-  }, [payingTarget, isPayCrossCurrency, payAmount, payCurrency, payManualRate, rates, payReceivedEdited]);
+  }, [
+    payingTarget,
+    isPayCrossCurrency,
+    payAmount,
+    payReceivedAmount,
+    payCurrency,
+    payManualRate,
+    rates,
+    payEditSource,
+  ]);
 
   const openEditDebt = (debt: DebtLoan) => {
     setEditingDebt(debt);
@@ -284,7 +313,7 @@ export default function DebtsPage() {
     setPayAmount(formatNumberForInput(remaining));
     setPayCurrency(curr);
     setPayReceivedAmount('');
-    setPayReceivedEdited(false);
+    setPayEditSource('debt');
     setPayManualRate('');
     setPayAccountId('');
     setPayDate(new Date().toISOString().slice(0, 10));
@@ -518,7 +547,7 @@ export default function DebtsPage() {
                   const acc = accounts.find((a) => a.id === id);
                   if (acc) {
                     setPayCurrency(acc.currency);
-                    setPayReceivedEdited(false);
+                    setPayEditSource('debt');
                   }
                 }}
                 className="neu-input h-11 w-full rounded-xl px-3 text-sm"
@@ -541,7 +570,7 @@ export default function DebtsPage() {
                     type="button"
                     onClick={() => {
                       setPayCurrency(c);
-                      setPayReceivedEdited(false);
+                      setPayEditSource('debt');
                     }}
                     className={`min-h-[36px] rounded-xl text-xs font-bold transition ${
                       payCurrency === c
@@ -565,8 +594,8 @@ export default function DebtsPage() {
                 required
                 value={payAmount}
                 onChange={(e) => {
+                  setPayEditSource('debt');
                   setPayAmount(sanitizeDecimalInput(e.target.value));
-                  setPayReceivedEdited(false);
                 }}
                 className="neu-input tabular-nums h-11 w-full rounded-xl px-3.5 text-base font-semibold"
               />
@@ -623,7 +652,7 @@ export default function DebtsPage() {
                       required
                       value={payReceivedAmount}
                       onChange={(e) => {
-                        setPayReceivedEdited(true);
+                        setPayEditSource('received');
                         setPayReceivedAmount(sanitizeDecimalInput(e.target.value));
                       }}
                       placeholder="0,00"
@@ -640,7 +669,6 @@ export default function DebtsPage() {
                       value={payManualRate}
                       onChange={(e) => {
                         setPayManualRate(sanitizeDecimalInput(e.target.value));
-                        setPayReceivedEdited(false);
                       }}
                       placeholder="Tasa del día"
                       className="neu-input tabular-nums h-10 w-full rounded-xl px-3 text-sm"
