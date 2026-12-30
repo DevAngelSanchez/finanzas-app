@@ -116,10 +116,15 @@ export class ExchangeRatesService implements OnModuleInit {
   }
 
   async getLatestRates() {
-    const [bcvUsd, bcvEur, usdtRef] = await Promise.all([
+    const [bcvUsd, previousBcvUsd, bcvEur, usdtRef] = await Promise.all([
       this.prisma.exchangeRate.findFirst({
         where: { baseCurrency: Currency.USD, targetCurrency: Currency.VES, source: RateSource.BCV_USD },
         orderBy: [{ rateDate: 'desc' }, { createdAt: 'desc' }],
+      }),
+      this.prisma.exchangeRate.findFirst({
+        where: { baseCurrency: Currency.USD, targetCurrency: Currency.VES, source: RateSource.BCV_USD },
+        orderBy: [{ rateDate: 'desc' }, { createdAt: 'desc' }],
+        skip: 1,
       }),
       this.prisma.exchangeRate.findFirst({
         where: { baseCurrency: Currency.EUR, targetCurrency: Currency.VES, source: RateSource.BCV_EUR },
@@ -143,8 +148,17 @@ export class ExchangeRatesService implements OnModuleInit {
           }
         : null;
 
+    const currentRate = bcvUsd ? Number(bcvUsd.rate) : 0;
+    const prevRate = previousBcvUsd ? Number(previousBcvUsd.rate) : 0;
+    const bcvUsdChangePercent =
+      currentRate > 0 && prevRate > 0 && currentRate !== prevRate
+        ? Math.round(((currentRate - prevRate) / prevRate) * 10000) / 100
+        : 0;
+
     return {
       bcvUsd: format(bcvUsd),
+      previousBcvUsd: format(previousBcvUsd),
+      bcvUsdChangePercent,
       bcvEur: format(bcvEur),
       usdtRef: format(usdtRef),
     };

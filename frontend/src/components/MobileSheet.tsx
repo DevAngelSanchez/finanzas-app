@@ -1,10 +1,12 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { X } from 'lucide-react';
+import { useBodyScrollLock } from '../lib/useBodyScrollLock';
 
 interface MobileSheetProps {
   open: boolean;
   title: string;
   subtitle?: string;
+  footer?: ReactNode;
   onClose: () => void;
   children: ReactNode;
 }
@@ -15,11 +17,14 @@ export default function MobileSheet({
   open,
   title,
   subtitle,
+  footer,
   onClose,
   children,
 }: MobileSheetProps) {
   const [rendered, setRendered] = useState(open);
   const [closing, setClosing] = useState(false);
+
+  useBodyScrollLock(rendered);
 
   useEffect(() => {
     if (open) {
@@ -39,22 +44,25 @@ export default function MobileSheet({
 
   return (
     <div
-      className={`fixed inset-0 z-50 flex h-[100dvh] items-end bg-black/45 backdrop-blur-[2px] md:hidden ${
+      className={`fixed inset-0 z-50 flex h-[100dvh] touch-none items-end bg-black/45 backdrop-blur-[2px] md:hidden ${
         closing ? 'neu-backdrop-exit pointer-events-none' : 'neu-backdrop-enter'
       }`}
       onClick={onClose}
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className={`neu-card safe-bottom max-h-[88dvh] w-full overflow-y-auto rounded-t-3xl p-5 ${
+        className={`neu-card flex max-h-[88dvh] w-full flex-col overflow-hidden rounded-t-3xl ${
           closing ? 'neu-sheet-exit' : 'neu-sheet-enter'
         }`}
       >
-        <div className="mb-4 flex items-start justify-between gap-3">
-          <div>
-            <h2 className="text-base font-bold text-slate-800 dark:text-white">{title}</h2>
+        {/* Fixed Header */}
+        <div className="flex shrink-0 items-start justify-between gap-3 border-b neu-divider px-5 pt-5 pb-3.5">
+          <div className="min-w-0">
+            <h2 className="truncate text-base font-bold text-slate-800 dark:text-white">{title}</h2>
             {subtitle && (
-              <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">{subtitle}</p>
+              <p className="mt-0.5 truncate text-xs text-slate-500 dark:text-slate-400">
+                {subtitle}
+              </p>
             )}
           </div>
           <button
@@ -67,7 +75,19 @@ export default function MobileSheet({
           </button>
         </div>
 
-        {children}
+        {/* Scrollable Body (only scrollable area in mobile modal) */}
+        <div
+          className={`min-h-0 flex-1 touch-pan-y overflow-y-auto overscroll-contain px-5 py-4 ${
+            !footer ? 'safe-bottom' : ''
+          }`}
+        >
+          {children}
+        </div>
+
+        {/* Fixed Footer */}
+        {footer && (
+          <div className="safe-bottom shrink-0 border-t neu-divider px-5 pt-3 pb-4">{footer}</div>
+        )}
       </div>
     </div>
   );

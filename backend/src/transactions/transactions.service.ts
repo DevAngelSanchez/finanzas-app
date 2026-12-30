@@ -187,6 +187,24 @@ export class TransactionsService {
       }
     }
 
+    const netUsd = this.round2(initialBalanceUsd + totalIncomeUsd - totalExpenseUsd);
+    const historicalNetVes = this.round2(initialBalanceVes + totalIncomeVes - totalExpenseVes);
+    const currentNetVes = bcvUsd > 0 ? this.round2(netUsd * bcvUsd) : historicalNetVes;
+
+    const prevBcvUsd = latestRates?.previousBcvUsd?.rate ?? 0;
+    const baselineVes =
+      historicalNetVes !== currentNetVes && historicalNetVes !== 0
+        ? historicalNetVes
+        : prevBcvUsd > 0
+          ? this.round2(netUsd * prevBcvUsd)
+          : historicalNetVes;
+
+    const netVesChange = this.round2(currentNetVes - baselineVes);
+    const netVesChangePercent =
+      baselineVes !== 0 && netVesChange !== 0
+        ? this.round2((netVesChange / Math.abs(baselineVes)) * 100)
+        : 0;
+
     return {
       data: rows.map((row) => this.serializeTransaction(row)),
       total,
@@ -197,10 +215,15 @@ export class TransactionsService {
         initialBalanceVes: this.round2(initialBalanceVes),
         totalIncomeUsd: this.round2(totalIncomeUsd),
         totalExpenseUsd: this.round2(totalExpenseUsd),
-        netUsd: this.round2(initialBalanceUsd + totalIncomeUsd - totalExpenseUsd),
+        netUsd,
         totalIncomeVes: this.round2(totalIncomeVes),
         totalExpenseVes: this.round2(totalExpenseVes),
-        netVes: this.round2(initialBalanceVes + totalIncomeVes - totalExpenseVes),
+        netVes: currentNetVes,
+        historicalNetVes,
+        netVesChange,
+        netVesChangePercent,
+        currentBcvRate: bcvUsd,
+        bcvChangePercent: latestRates?.bcvUsdChangePercent ?? 0,
       },
     };
   }

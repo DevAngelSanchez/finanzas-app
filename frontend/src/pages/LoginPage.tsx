@@ -3,13 +3,30 @@ import { Wallet } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 
 const SESSION_NOTICE_DURATION_MS = 60 * 1000;
+const REMEMBER_KEY = 'finanzas_remembered_credentials';
+
+function loadRememberedCredentials(): { email: string; password: string } | null {
+  try {
+    const raw = localStorage.getItem(REMEMBER_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as { email?: string; password?: string };
+    if (typeof parsed.email === 'string' && typeof parsed.password === 'string') {
+      return { email: parsed.email, password: parsed.password };
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
 
 export default function LoginPage() {
   const { login, register, sessionExpiredNotice, clearSessionNotice } = useAuth();
+  const initialRemembered = loadRememberedCredentials();
   const [mode, setMode] = useState<'login' | 'register'>('login');
   const [name, setName] = useState('');
-  const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
+  const [email, setEmail] = useState(initialRemembered?.email ?? '');
+  const [password, setPassword] = useState(initialRemembered?.password ?? '');
+  const [rememberMe, setRememberMe] = useState(Boolean(initialRemembered));
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
@@ -29,6 +46,11 @@ export default function LoginPage() {
     try {
       if (mode === 'login') {
         await login(email, password);
+        if (rememberMe) {
+          localStorage.setItem(REMEMBER_KEY, JSON.stringify({ email, password }));
+        } else {
+          localStorage.removeItem(REMEMBER_KEY);
+        }
       } else {
         await register(name, email, password);
       }
@@ -118,6 +140,7 @@ export default function LoginPage() {
             <input
               type="email"
               required
+              autoComplete="email"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               placeholder="correo@ejemplo.com"
@@ -133,12 +156,31 @@ export default function LoginPage() {
               type="password"
               required
               minLength={6}
+              autoComplete={mode === 'login' ? 'current-password' : 'new-password'}
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               placeholder="Mínimo 6 caracteres"
               className="neu-input h-11 w-full rounded-xl px-4 text-sm"
             />
           </div>
+
+          {mode === 'login' && (
+            <label className="flex cursor-pointer items-center gap-2.5 pt-0.5 text-xs font-medium text-slate-600 select-none dark:text-slate-300">
+              <input
+                type="checkbox"
+                checked={rememberMe}
+                onChange={(e) => {
+                  const checked = e.target.checked;
+                  setRememberMe(checked);
+                  if (!checked) {
+                    localStorage.removeItem(REMEMBER_KEY);
+                  }
+                }}
+                className="h-4 w-4 rounded accent-slate-800 dark:accent-slate-200"
+              />
+              Recordar mis credenciales en este dispositivo
+            </label>
+          )}
 
           {error && (
             <div className="neu-inset-sm rounded-xl px-4 py-2.5 text-xs font-medium text-rose-600 dark:text-rose-400">

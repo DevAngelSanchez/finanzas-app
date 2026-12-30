@@ -220,6 +220,15 @@ export default function Layout() {
         title={user?.name || 'Mi cuenta'}
         subtitle={user?.email}
         onClose={() => setMoreOpen(false)}
+        footer={
+          <button
+            onClick={logout}
+            className="neu-btn flex min-h-[48px] w-full items-center justify-center gap-2 rounded-2xl text-sm font-semibold text-rose-600 dark:text-rose-400"
+          >
+            <LogOut className="h-4 w-4" />
+            Cerrar sesión
+          </button>
+        }
       >
         <div className="space-y-2.5">
           {mobileMoreItems.map(({ to, label, icon: Icon }) => (
@@ -239,14 +248,6 @@ export default function Layout() {
             </NavLink>
           ))}
         </div>
-
-        <button
-          onClick={logout}
-          className="neu-btn mt-4 flex min-h-[48px] w-full items-center justify-center gap-2 rounded-2xl text-sm font-semibold text-rose-600 dark:text-rose-400"
-        >
-          <LogOut className="h-4 w-4" />
-          Cerrar sesión
-        </button>
       </MobileSheet>
 
       {/* Mobile Neumorphic Bottom Tab Bar */}

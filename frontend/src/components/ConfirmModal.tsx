@@ -39,14 +39,8 @@ export default function ConfirmModal({
       onClose={busy ? () => {} : onCancel}
       maxWidthClass="md:max-w-sm"
       zIndexClass="z-[60]"
-    >
-      <div className="space-y-4">
-        <div className="neu-inset-sm flex items-start gap-3 rounded-2xl p-3.5">
-          <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-rose-600 dark:text-rose-400" />
-          <p className="text-xs leading-relaxed text-slate-600 dark:text-slate-300">{message}</p>
-        </div>
-
-        <div className="grid grid-cols-2 gap-3 pt-1">
+      footer={
+        <div className="grid grid-cols-2 gap-3">
           <button
             type="button"
             disabled={busy}
@@ -64,6 +58,11 @@ export default function ConfirmModal({
             {busy ? 'Eliminando...' : confirmLabel}
           </button>
         </div>
+      }
+    >
+      <div className="neu-inset-sm flex items-start gap-3 rounded-2xl p-3.5">
+        <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-rose-600 dark:text-rose-400" />
+        <p className="text-xs leading-relaxed text-slate-600 dark:text-slate-300">{message}</p>
       </div>
     </ResponsiveModal>
   );

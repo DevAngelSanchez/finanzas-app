@@ -39,6 +39,14 @@ describe('ExchangeRatesService', () => {
         source: RateSource.BCV_USD,
       })
       .mockResolvedValueOnce({
+        id: '1-prev',
+        rateDate: new Date('2026-12-27T00:00:00.000Z'),
+        baseCurrency: Currency.USD,
+        targetCurrency: Currency.VES,
+        rate: '50.0000',
+        source: RateSource.BCV_USD,
+      })
+      .mockResolvedValueOnce({
         id: '2',
         rateDate: date,
         baseCurrency: Currency.EUR,
@@ -51,6 +59,8 @@ describe('ExchangeRatesService', () => {
     const latest = await service.getLatestRates();
 
     expect(latest.bcvUsd?.rate).toBe(52.45);
+    expect(latest.previousBcvUsd?.rate).toBe(50);
+    expect(latest.bcvUsdChangePercent).toBe(4.9);
     expect(latest.bcvEur?.rate).toBe(56.1);
     expect(latest.usdtRef).toBeNull();
   });

@@ -50,6 +50,8 @@ export interface ExchangeRate {
 
 export interface LatestRates {
   bcvUsd: ExchangeRate | null;
+  previousBcvUsd?: ExchangeRate | null;
+  bcvUsdChangePercent?: number;
   bcvEur: ExchangeRate | null;
   usdtRef: ExchangeRate | null;
 }
@@ -104,6 +106,11 @@ export interface TransactionsSummary {
   totalIncomeVes: number;
   totalExpenseVes: number;
   netVes: number;
+  historicalNetVes?: number;
+  netVesChange?: number;
+  netVesChangePercent?: number;
+  currentBcvRate?: number;
+  bcvChangePercent?: number;
 }
 
 export interface TransactionsResponse {

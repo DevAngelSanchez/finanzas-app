@@ -163,6 +163,11 @@ describe('TransactionsService', () => {
       totalIncomeVes: 5000,
       totalExpenseVes: 500,
       netVes: 6000,
+      historicalNetVes: 6000,
+      netVesChange: 0,
+      netVesChangePercent: 0,
+      currentBcvRate: 50,
+      bcvChangePercent: 0,
     });
   });
 

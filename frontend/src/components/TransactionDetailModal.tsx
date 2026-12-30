@@ -74,6 +74,18 @@ export default function TransactionDetailModal({
         }
         onClose={onClose}
         maxWidthClass="md:max-w-md"
+        footer={
+          transaction && onDelete ? (
+            <button
+              type="button"
+              onClick={() => setConfirmOpen(true)}
+              className="neu-btn flex min-h-[46px] w-full items-center justify-center gap-2 rounded-2xl text-sm font-semibold text-rose-600 dark:text-rose-400"
+            >
+              <Trash2 className="h-4 w-4" />
+              Eliminar movimiento
+            </button>
+          ) : undefined
+        }
       >
         {transaction && (
           <div className="space-y-4">
@@ -166,17 +178,6 @@ export default function TransactionDetailModal({
                   />
                 </div>
               </div>
-            )}
-
-            {onDelete && (
-              <button
-                type="button"
-                onClick={() => setConfirmOpen(true)}
-                className="neu-btn flex min-h-[46px] w-full items-center justify-center gap-2 rounded-2xl text-sm font-semibold text-rose-600 dark:text-rose-400"
-              >
-                <Trash2 className="h-4 w-4" />
-                Eliminar movimiento
-              </button>
             )}
           </div>
         )}
