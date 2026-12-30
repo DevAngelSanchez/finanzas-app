@@ -524,4 +524,94 @@ describe('DebtsService', () => {
       }),
     );
   });
+
+  it('rejects paying more than total debt remaining when allowOverpayment is false', async () => {
+    prisma.debtLoan.findFirst.mockResolvedValue({
+      id: 'debt-strict',
+      userId: 'u-1',
+      contactId: 'c-1',
+      direction: DebtDirection.I_OWE,
+      principalAmount: '50.00',
+      currency: Currency.USD,
+      amountUsdSnapshot: '50.00',
+      status: DebtStatus.ACTIVE,
+      allowOverpayment: false,
+      startDate: new Date('2026-12-01T00:00:00.000Z'),
+      dueDate: new Date('2027-01-01T00:00:00.000Z'),
+      notes: null,
+      contact: { id: 'c-1', name: 'Luis', type: 'PERSON' },
+      installments: [
+        {
+          id: 'inst-1',
+          scheduledDate: new Date('2027-01-01T00:00:00.000Z'),
+          expectedAmount: '50.00',
+          paidAmount: '0.00',
+          status: InstallmentStatus.PENDING,
+          transactionId: null,
+        },
+      ],
+    });
+
+    await expect(
+      service.payInstallment('u-1', 'debt-strict', 'inst-1', { amount: 60 }),
+    ).rejects.toThrow(BadRequestException);
+  });
+
+  it('allows overpayment and computes creditBalance when allowOverpayment is true', async () => {
+    const baseDebt = {
+      id: 'debt-credit',
+      userId: 'u-1',
+      contactId: 'c-1',
+      direction: DebtDirection.I_OWE,
+      principalAmount: '50.00',
+      currency: Currency.USD,
+      amountUsdSnapshot: '50.00',
+      status: DebtStatus.ACTIVE,
+      allowOverpayment: true,
+      startDate: new Date('2026-12-01T00:00:00.000Z'),
+      dueDate: new Date('2027-01-01T00:00:00.000Z'),
+      notes: null,
+      contact: { id: 'c-1', name: 'Luis', type: 'PERSON' },
+      installments: [
+        {
+          id: 'inst-1',
+          scheduledDate: new Date('2027-01-01T00:00:00.000Z'),
+          expectedAmount: '50.00',
+          paidAmount: '0.00',
+          status: InstallmentStatus.PENDING,
+          transactionId: null,
+        },
+      ],
+    };
+
+    const paidWithCredit = {
+      ...baseDebt,
+      status: DebtStatus.PAID,
+      installments: [
+        {
+          ...baseDebt.installments[0],
+          paidAmount: '65.00',
+          status: InstallmentStatus.PAID,
+          transactionId: 'tx-cred-1',
+        },
+      ],
+    };
+
+    prisma.debtLoan.findFirst.mockResolvedValue(baseDebt);
+    transactionsService.create.mockResolvedValue({ id: 'tx-cred-1' });
+    prisma.debtInstallment.update.mockResolvedValue({});
+    prisma.debtLoan.findUniqueOrThrow.mockResolvedValue({
+      ...paidWithCredit,
+      status: DebtStatus.ACTIVE,
+    });
+    prisma.debtLoan.update.mockResolvedValue(paidWithCredit);
+
+    const res = await service.payInstallment('u-1', 'debt-credit', 'inst-1', { amount: 65 });
+
+    expect(res.status).toBe(DebtStatus.PAID);
+    expect(res.totalPaid).toBe(65);
+    expect(res.remainingAmount).toBe(0);
+    expect(res.creditBalance).toBe(15);
+    expect(res.allowOverpayment).toBe(true);
+  });
 });

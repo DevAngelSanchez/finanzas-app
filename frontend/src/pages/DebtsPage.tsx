@@ -47,6 +47,8 @@ export default function DebtsPage() {
     debtId: string;
     installmentId: string;
     remaining: number;
+    totalDebtRemaining: number;
+    allowOverpayment: boolean;
     currency: Currency;
     direction: DebtDirection;
     label: string;
@@ -71,6 +73,7 @@ export default function DebtsPage() {
   const [editCurrency, setEditCurrency] = useState<Currency>('USD');
   const [editTotalAmount, setEditTotalAmount] = useState('');
   const [editNotes, setEditNotes] = useState('');
+  const [editAllowOverpayment, setEditAllowOverpayment] = useState(false);
   const [editConversionNote, setEditConversionNote] = useState<string | null>(null);
   const [editInstallments, setEditInstallments] = useState<
     Array<{ id: string; scheduledDate: string; expectedAmount: string; paidAmount: number }>
@@ -108,6 +111,7 @@ export default function DebtsPage() {
     setEditCurrency(debt.currency);
     setEditTotalAmount(formatNumberForInput(debt.principalAmount));
     setEditNotes(debt.notes ?? '');
+    setEditAllowOverpayment(Boolean(debt.allowOverpayment));
     setEditConversionNote(null);
     setEditInstallments(
       debt.installments.map((inst) => ({
@@ -238,6 +242,7 @@ export default function DebtsPage() {
           direction: editDirection,
           contactId: editContactId,
           currency: editCurrency,
+          allowOverpayment: editAllowOverpayment,
           notes: editNotes,
           installments: parsedInstallments.map(({ id, scheduledDate, expectedAmount }) => ({
             id,
@@ -260,11 +265,22 @@ export default function DebtsPage() {
     debtId: string,
     installmentId: string,
     remaining: number,
+    totalDebtRemaining: number,
+    allowOverpayment: boolean,
     curr: Currency,
     direction: DebtDirection,
     label: string,
   ) => {
-    setPayingTarget({ debtId, installmentId, remaining, currency: curr, direction, label });
+    setPayingTarget({
+      debtId,
+      installmentId,
+      remaining,
+      totalDebtRemaining,
+      allowOverpayment,
+      currency: curr,
+      direction,
+      label,
+    });
     setPayAmount(formatNumberForInput(remaining));
     setPayCurrency(curr);
     setPayReceivedAmount('');
@@ -554,16 +570,41 @@ export default function DebtsPage() {
                 }}
                 className="neu-input tabular-nums h-11 w-full rounded-xl px-3.5 text-base font-semibold"
               />
-              {parseDecimal(payAmount) > payingTarget.remaining + 0.005 && (
-                <p className="mt-1 text-[11px] text-sky-700 dark:text-sky-400">
-                  El excedente (
-                  {formatMoney(
-                    Math.round((parseDecimal(payAmount) - payingTarget.remaining) * 100) / 100,
-                    payingTarget.currency,
-                  )}
-                  ) se aplicará automáticamente a las siguientes cuotas pendientes.
-                </p>
-              )}
+              {(() => {
+                const parsedAmt = parseDecimal(payAmount);
+                if (!Number.isFinite(parsedAmt) || parsedAmt <= 0) return null;
+                if (parsedAmt > payingTarget.totalDebtRemaining + 0.005) {
+                  if (!payingTarget.allowOverpayment) {
+                    return (
+                      <p className="mt-1 text-[11px] font-medium text-rose-600 dark:text-rose-400">
+                        Supera el saldo pendiente total de la deuda (
+                        {formatMoney(payingTarget.totalDebtRemaining, payingTarget.currency)}).
+                      </p>
+                    );
+                  }
+                  const credit =
+                    Math.round((parsedAmt - payingTarget.totalDebtRemaining) * 100) / 100;
+                  return (
+                    <p className="mt-1 text-[11px] font-medium text-emerald-700 dark:text-emerald-400">
+                      Se liquidará la deuda y quedará un saldo a favor de{' '}
+                      {formatMoney(credit, payingTarget.currency)}.
+                    </p>
+                  );
+                }
+                if (parsedAmt > payingTarget.remaining + 0.005) {
+                  return (
+                    <p className="mt-1 text-[11px] text-sky-700 dark:text-sky-400">
+                      El excedente (
+                      {formatMoney(
+                        Math.round((parsedAmt - payingTarget.remaining) * 100) / 100,
+                        payingTarget.currency,
+                      )}
+                      ) se aplicará automáticamente a las siguientes cuotas pendientes.
+                    </p>
+                  );
+                }
+                return null;
+              })()}
             </div>
 
             {isPayCrossCurrency && (
@@ -686,7 +727,11 @@ export default function DebtsPage() {
 
             <button
               type="submit"
-              disabled={paying}
+              disabled={
+                paying ||
+                (!payingTarget.allowOverpayment &&
+                  parseDecimal(payAmount) > payingTarget.totalDebtRemaining + 0.005)
+              }
               className="neu-btn-primary flex min-h-[48px] w-full items-center justify-center gap-2 rounded-2xl text-sm font-semibold disabled:opacity-60"
             >
               <Check className="h-4 w-4" />
@@ -735,6 +780,11 @@ export default function DebtsPage() {
                         <span className="text-xs text-slate-500">
                           {formatDebtStatus(debt.status)}
                         </span>
+                        {(debt.creditBalance ?? 0) > 0 && (
+                          <span className="tabular-nums rounded-full bg-emerald-500/15 px-2.5 py-0.5 text-[11px] font-bold text-emerald-700 dark:text-emerald-400">
+                            Saldo a favor: {formatMoney(debt.creditBalance ?? 0, debt.currency)}
+                          </span>
+                        )}
                       </div>
                       <h2 className="mt-2 text-base font-bold text-slate-800 dark:text-white">
                         {debt.contact.name}
@@ -811,6 +861,8 @@ export default function DebtsPage() {
                                   debt.id,
                                   inst.id,
                                   inst.remainingAmount,
+                                  debt.remainingAmount,
+                                  Boolean(debt.allowOverpayment),
                                   debt.currency,
                                   debt.direction,
                                   `${debt.contact.name} — Cuota ${idx + 1} (${inst.scheduledDate})`,
@@ -885,6 +937,8 @@ export default function DebtsPage() {
                           item.debtLoanId,
                           item.id,
                           item.remainingAmount,
+                          item.debtRemainingAmount ?? item.remainingAmount,
+                          Boolean(item.allowOverpayment),
                           item.currency,
                           item.direction,
                           `${item.contact.name} (${item.scheduledDate})`,
@@ -968,6 +1022,8 @@ export default function DebtsPage() {
                                 item.debtLoanId,
                                 item.id,
                                 item.remainingAmount,
+                                item.debtRemainingAmount ?? item.remainingAmount,
+                                Boolean(item.allowOverpayment),
                                 item.currency,
                                 item.direction,
                                 `${item.contact.name} (${item.scheduledDate})`,
@@ -1093,6 +1149,16 @@ export default function DebtsPage() {
               className="neu-input h-11 w-full rounded-xl px-3.5 text-sm"
             />
           </div>
+
+          <label className="flex cursor-pointer items-center gap-2.5 rounded-xl px-1 py-0.5 text-xs text-slate-600 dark:text-slate-300">
+            <input
+              type="checkbox"
+              checked={editAllowOverpayment}
+              onChange={(e) => setEditAllowOverpayment(e.target.checked)}
+              className="h-4 w-4 rounded accent-slate-800 dark:accent-slate-200"
+            />
+            <span>Permitir pagar de más y dejar saldo a favor</span>
+          </label>
 
           <div className="space-y-2">
             <p className="text-xs font-semibold text-slate-700 dark:text-slate-200">

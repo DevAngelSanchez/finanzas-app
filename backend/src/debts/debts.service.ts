@@ -66,6 +66,7 @@ export class DebtsService {
         status: DebtStatus.ACTIVE,
         startDate,
         dueDate: finalDueDate,
+        allowOverpayment: dto.allowOverpayment ?? false,
         notes: dto.notes?.trim() || null,
         installments: {
           create: installmentsData,
@@ -152,6 +153,9 @@ export class DebtsService {
         debtLoan: {
           include: {
             contact: true,
+            installments: {
+              select: { expectedAmount: true, paidAmount: true },
+            },
           },
         },
       },
@@ -167,6 +171,15 @@ export class DebtsService {
       const paidAmount = Number(inst.paidAmount);
       const remainingAmount = this.round2(Math.max(expectedAmount - paidAmount, 0));
       const isOverdue = scheduledDate < todayStr && remainingAmount > 0;
+      const debtRemainingAmount = this.round2(
+        Math.max(
+          (inst.debtLoan.installments ?? []).reduce(
+            (acc, row) => acc + Math.max(Number(row.expectedAmount) - Number(row.paidAmount), 0),
+            0,
+          ),
+          0,
+        ),
+      );
 
       return {
         id: inst.id,
@@ -175,6 +188,8 @@ export class DebtsService {
         expectedAmount,
         paidAmount,
         remainingAmount,
+        debtRemainingAmount,
+        allowOverpayment: Boolean(inst.debtLoan.allowOverpayment),
         status: isOverdue ? InstallmentStatus.OVERDUE : inst.status,
         currency: inst.debtLoan.currency,
         direction: inst.debtLoan.direction,
@@ -372,6 +387,7 @@ export class DebtsService {
         ...(dto.contactId !== undefined ? { contactId: dto.contactId } : {}),
         ...(dto.direction !== undefined ? { direction: dto.direction } : {}),
         ...(dto.currency !== undefined ? { currency: dto.currency } : {}),
+        ...(dto.allowOverpayment !== undefined ? { allowOverpayment: dto.allowOverpayment } : {}),
         ...(dto.notes !== undefined ? { notes: dto.notes?.trim() || null } : {}),
         principalAmount: nextPrincipal,
         amountUsdSnapshot: nextUsdSnapshot,
@@ -412,6 +428,18 @@ export class DebtsService {
 
     if (installment.status === InstallmentStatus.PAID) {
       throw new BadRequestException('Esta cuota ya fue pagada completamente.');
+    }
+
+    const totalDebtRemaining = this.round2(
+      debt.installments.reduce(
+        (acc, row) => acc + Math.max(Number(row.expectedAmount) - Number(row.paidAmount), 0),
+        0,
+      ),
+    );
+    if (!debt.allowOverpayment && dto.amount > totalDebtRemaining + 0.005) {
+      throw new BadRequestException(
+        `El monto supera el saldo pendiente total de la deuda (${totalDebtRemaining.toFixed(2)} ${debt.currency}). Activa "Permitir saldo a favor" en la deuda si deseas registrar un excedente.`,
+      );
     }
 
     const expected = Number(installment.expectedAmount);
@@ -639,6 +667,7 @@ export class DebtsService {
       status: DebtStatus;
       startDate: Date;
       dueDate: Date | null;
+      allowOverpayment?: boolean;
       notes: string | null;
       contact: { id: string; name: string; type: string };
       installments: Array<{
@@ -675,6 +704,7 @@ export class DebtsService {
 
     const totalPaid = this.round2(installments.reduce((acc, i) => acc + i.paidAmount, 0));
     const remainingAmount = this.round2(Math.max(principalAmount - totalPaid, 0));
+    const creditBalance = this.round2(Math.max(totalPaid - principalAmount, 0));
     const progressPercent =
       principalAmount > 0 ? Math.min(Math.round((totalPaid / principalAmount) * 100), 100) : 0;
 
@@ -687,10 +717,12 @@ export class DebtsService {
       status: debt.status,
       startDate: debt.startDate.toISOString().slice(0, 10),
       dueDate: debt.dueDate ? debt.dueDate.toISOString().slice(0, 10) : null,
+      allowOverpayment: Boolean(debt.allowOverpayment),
       notes: debt.notes,
       contact: debt.contact,
       totalPaid,
       remainingAmount,
+      creditBalance,
       progressPercent,
       installments,
     };

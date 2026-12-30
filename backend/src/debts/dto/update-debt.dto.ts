@@ -3,6 +3,7 @@ import { Currency, DebtDirection } from '@prisma/client';
 import { Type } from 'class-transformer';
 import {
   IsArray,
+  IsBoolean,
   IsDateString,
   IsEnum,
   IsNumber,
@@ -55,6 +56,11 @@ export class UpdateDebtDto {
   @IsOptional()
   @IsString()
   notes?: string;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsBoolean()
+  allowOverpayment?: boolean;
 
   @ApiPropertyOptional({ type: [UpdateInstallmentDto] })
   @IsOptional()
