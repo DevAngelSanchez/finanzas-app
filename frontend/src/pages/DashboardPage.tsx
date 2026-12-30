@@ -75,8 +75,8 @@ export default function DashboardPage() {
   const summary = txData?.summary;
   const firstName = user?.name?.trim().split(/\s+/)[0] || '';
   const greeting = getTimeGreeting();
-  const vesDeltaPercent = summary?.netVesChangePercent ?? 0;
-  const vesDeltaAmount = summary?.netVesChange ?? 0;
+  const usdDeltaPercent = summary?.netUsdChangePercent ?? 0;
+  const usdDeltaAmount = summary?.netUsdChange ?? 0;
   const bcvDeltaPercent = rates?.bcvUsdChangePercent ?? summary?.bcvChangePercent ?? 0;
   const maxMonthlyVal = Math.max(
     ...(analytics?.monthlySeries.flatMap((m) => [m.incomeUsd, m.expenseUsd]) ?? [0]),
@@ -112,39 +112,39 @@ export default function DashboardPage() {
             </button>
           </div>
 
-          <p className="tabular-nums mt-2 text-3xl font-bold tracking-tight text-slate-900 dark:text-white">
-            {formatMoney(summary?.netUsd ?? 0, 'USD')}
-          </p>
-          <div className="mt-1 flex flex-wrap items-center gap-2">
-            <p className="tabular-nums text-xs font-medium text-slate-600 dark:text-slate-300">
-              {formatMoney(summary?.netVes ?? 0, 'VES')}
+          <div className="mt-2 flex flex-wrap items-baseline gap-2">
+            <p className="tabular-nums text-3xl font-bold tracking-tight text-slate-900 dark:text-white">
+              {formatMoney(summary?.netUsd ?? 0, 'USD')}
             </p>
             {(summary?.netUsd ?? 0) !== 0 && (
               <span
                 className={`tabular-nums inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-bold ${
-                  vesDeltaPercent > 0
+                  usdDeltaPercent > 0
                     ? 'bg-emerald-500/12 text-emerald-700 dark:text-emerald-400'
-                    : vesDeltaPercent < 0
+                    : usdDeltaPercent < 0
                       ? 'bg-rose-500/12 text-rose-600 dark:text-rose-400'
                       : 'neu-inset-sm text-slate-500 dark:text-slate-400'
                 }`}
               >
-                {vesDeltaPercent > 0 ? (
+                {usdDeltaPercent > 0 ? (
                   <TrendingUp className="h-3 w-3" />
-                ) : vesDeltaPercent < 0 ? (
+                ) : usdDeltaPercent < 0 ? (
                   <TrendingDown className="h-3 w-3" />
                 ) : null}
-                {vesDeltaPercent > 0 ? '+' : ''}
-                {vesDeltaPercent.toFixed(2)}%
-                {vesDeltaAmount !== 0 && (
+                {usdDeltaPercent > 0 ? '+' : ''}
+                {usdDeltaPercent.toFixed(2)}%
+                {usdDeltaAmount !== 0 && (
                   <span className="font-medium opacity-80">
-                    ({vesDeltaAmount > 0 ? '+' : ''}
-                    {formatMoney(vesDeltaAmount, 'VES')})
+                    ({usdDeltaAmount > 0 ? '+' : ''}
+                    {formatMoney(usdDeltaAmount, 'USD')})
                   </span>
                 )}
               </span>
             )}
           </div>
+          <p className="tabular-nums mt-0.5 text-xs font-medium text-slate-600 dark:text-slate-300">
+            {formatMoney(summary?.netVes ?? 0, 'VES')}
+          </p>
 
           <div className="mt-4 grid grid-cols-2 gap-3">
             <div className="neu-inset-sm rounded-2xl p-3">
@@ -222,35 +222,35 @@ export default function DashboardPage() {
       {/* Desktop KPI Strip */}
       <section className="hidden gap-5 md:grid md:grid-cols-2 lg:grid-cols-4">
         <div className="neu-card rounded-2xl p-5">
-          <p className="text-xs font-medium text-slate-500 dark:text-slate-400">Balance Neto</p>
-          <p className="tabular-nums mt-2 text-2xl font-bold text-slate-900 dark:text-white">
-            {formatMoney(summary?.netUsd ?? 0, 'USD')}
-          </p>
-          <div className="mt-1 flex flex-wrap items-center gap-1.5">
-            <p className="tabular-nums text-xs text-slate-500 dark:text-slate-400">
-              {formatMoney(summary?.netVes ?? 0, 'VES')}
-            </p>
+          <div className="flex items-center justify-between gap-2">
+            <p className="text-xs font-medium text-slate-500 dark:text-slate-400">Balance Neto</p>
             {(summary?.netUsd ?? 0) !== 0 && (
               <span
-                title="Variación en Bs. respecto al anclaje / tasa BCV anterior"
+                title="Variación del poder adquisitivo en USD según la tasa BCV vigente"
                 className={`tabular-nums inline-flex items-center gap-0.5 rounded-full px-2 py-0.5 text-[10px] font-bold ${
-                  vesDeltaPercent > 0
+                  usdDeltaPercent > 0
                     ? 'bg-emerald-500/12 text-emerald-700 dark:text-emerald-400'
-                    : vesDeltaPercent < 0
+                    : usdDeltaPercent < 0
                       ? 'bg-rose-500/12 text-rose-600 dark:text-rose-400'
                       : 'neu-inset-sm text-slate-500 dark:text-slate-400'
                 }`}
               >
-                {vesDeltaPercent > 0 ? (
+                {usdDeltaPercent > 0 ? (
                   <TrendingUp className="h-2.5 w-2.5" />
-                ) : vesDeltaPercent < 0 ? (
+                ) : usdDeltaPercent < 0 ? (
                   <TrendingDown className="h-2.5 w-2.5" />
                 ) : null}
-                {vesDeltaPercent > 0 ? '+' : ''}
-                {vesDeltaPercent.toFixed(2)}%
+                {usdDeltaPercent > 0 ? '+' : ''}
+                {usdDeltaPercent.toFixed(2)}%
               </span>
             )}
           </div>
+          <p className="tabular-nums mt-2 text-2xl font-bold text-slate-900 dark:text-white">
+            {formatMoney(summary?.netUsd ?? 0, 'USD')}
+          </p>
+          <p className="tabular-nums mt-1 text-xs text-slate-500 dark:text-slate-400">
+            {formatMoney(summary?.netVes ?? 0, 'VES')}
+          </p>
         </div>
 
         <div className="neu-card rounded-2xl p-5">

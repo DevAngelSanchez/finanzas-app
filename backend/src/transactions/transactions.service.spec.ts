@@ -140,10 +140,20 @@ describe('TransactionsService', () => {
       },
     ]);
     prisma.transaction.count.mockResolvedValue(1);
-    prisma.transaction.groupBy.mockResolvedValue([
-      { type: TransactionType.INCOME, _sum: { amountUsd: '100.00', amountVes: '5000.00' } },
-      { type: TransactionType.EXPENSE, _sum: { amountUsd: '10.00', amountVes: '500.00' } },
-    ]);
+    prisma.transaction.groupBy
+      .mockResolvedValueOnce([
+        {
+          type: TransactionType.INCOME,
+          originalCurrency: Currency.USD,
+          _sum: { originalAmount: '100.00', amountUsd: '100.00', amountVes: '5000.00' },
+        },
+        {
+          type: TransactionType.EXPENSE,
+          originalCurrency: Currency.USD,
+          _sum: { originalAmount: '10.00', amountUsd: '10.00', amountVes: '500.00' },
+        },
+      ])
+      .mockResolvedValueOnce([]);
 
     prisma.account.findMany.mockResolvedValue([
       { currency: Currency.USD, initialBalance: '25.00' },
@@ -160,6 +170,9 @@ describe('TransactionsService', () => {
       totalIncomeUsd: 100,
       totalExpenseUsd: 10,
       netUsd: 120,
+      historicalNetUsd: 120,
+      netUsdChange: 0,
+      netUsdChangePercent: 0,
       totalIncomeVes: 5000,
       totalExpenseVes: 500,
       netVes: 6000,
@@ -169,6 +182,37 @@ describe('TransactionsService', () => {
       currentBcvRate: 50,
       bcvChangePercent: 0,
     });
+  });
+
+  it('keeps VES balance constant when BCV rate rises and reflects lower USD value with negative % delta', async () => {
+    prisma.transaction.findMany.mockResolvedValue([]);
+    prisma.transaction.count.mockResolvedValue(1);
+    // Income of 5,000 Bs. anchored when BCV was 50 ($100)
+    prisma.transaction.groupBy
+      .mockResolvedValueOnce([
+        {
+          type: TransactionType.INCOME,
+          originalCurrency: Currency.VES,
+          _sum: { originalAmount: '5000.00', amountUsd: '100.00', amountVes: '5000.00' },
+        },
+      ])
+      .mockResolvedValueOnce([]);
+    prisma.account.findMany.mockResolvedValue([]);
+    // Today BCV rose to 55
+    exchangeRatesService.getLatestRates.mockResolvedValue({
+      bcvUsd: { rate: 55 },
+      previousBcvUsd: { rate: 50 },
+      bcvUsdChangePercent: 10,
+      bcvEur: null,
+      usdtRef: null,
+    });
+
+    const res = await service.findAll('u-1');
+
+    expect(res.summary.netVes).toBe(5000);
+    expect(res.summary.netUsd).toBe(90.91);
+    expect(res.summary.netUsdChange).toBe(-9.09);
+    expect(res.summary.netUsdChangePercent).toBe(-9.09);
   });
 
   it('throws NotFoundException when deleting a missing transaction', async () => {

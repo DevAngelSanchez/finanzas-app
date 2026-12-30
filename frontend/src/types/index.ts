@@ -107,6 +107,9 @@ export interface TransactionsSummary {
   totalIncomeUsd: number;
   totalExpenseUsd: number;
   netUsd: number;
+  historicalNetUsd?: number;
+  netUsdChange?: number;
+  netUsdChangePercent?: number;
   totalIncomeVes: number;
   totalExpenseVes: number;
   netVes: number;

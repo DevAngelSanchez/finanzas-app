@@ -229,7 +229,7 @@ export class TransactionsService {
         : {}),
     };
 
-    const [rows, total, grouped, activeAccounts, latestRates] = await Promise.all([
+    const [rows, total, grouped, transferInGrouped, activeAccounts, latestRates] = await Promise.all([
       this.prisma.transaction.findMany({
         where,
         include: {
@@ -245,11 +245,23 @@ export class TransactionsService {
       }),
       this.prisma.transaction.count({ where }),
       this.prisma.transaction.groupBy({
-        by: ['type'],
+        by: ['type', 'originalCurrency'],
         where,
         _sum: {
+          originalAmount: true,
           amountUsd: true,
           amountVes: true,
+        },
+      }),
+      this.prisma.transaction.groupBy({
+        by: ['destinationCurrency'],
+        where: {
+          ...where,
+          type: TransactionType.TRANSFER,
+          destinationCurrency: { not: null },
+        },
+        _sum: {
+          destinationAmount: true,
         },
       }),
       this.prisma.account.findMany({
@@ -271,14 +283,50 @@ export class TransactionsService {
     let totalIncomeVes = 0;
     let totalExpenseVes = 0;
 
+    // Native currency holdings (VES stays fixed in Bs. when BCV changes; USD reflects live BCV conversion)
+    let realVes = 0;
+    let realUsd = 0;
+    let realEur = 0;
+    let hasNativeBreakdown = false;
+
     for (const bucket of grouped) {
+      const usd = Number(bucket._sum.amountUsd ?? 0);
+      const ves = Number(bucket._sum.amountVes ?? 0);
+      const orig = Number(bucket._sum.originalAmount ?? 0);
+      const curr = bucket.originalCurrency;
+
       if (bucket.type === TransactionType.INCOME) {
-        totalIncomeUsd = Number(bucket._sum.amountUsd ?? 0);
-        totalIncomeVes = Number(bucket._sum.amountVes ?? 0);
+        totalIncomeUsd += usd;
+        totalIncomeVes += ves;
       } else if (bucket.type === TransactionType.EXPENSE) {
-        totalExpenseUsd = Number(bucket._sum.amountUsd ?? 0);
-        totalExpenseVes = Number(bucket._sum.amountVes ?? 0);
+        totalExpenseUsd += usd;
+        totalExpenseVes += ves;
       }
+
+      if (curr) {
+        hasNativeBreakdown = true;
+        const sign =
+          bucket.type === TransactionType.INCOME
+            ? 1
+            : bucket.type === TransactionType.EXPENSE || bucket.type === TransactionType.TRANSFER
+              ? -1
+              : 0;
+        if (sign !== 0) {
+          if (curr === Currency.VES) realVes += sign * orig;
+          else if (curr === Currency.EUR) realEur += sign * orig;
+          else realUsd += sign * orig; // USD or USDT
+        }
+      }
+    }
+
+    for (const bucket of transferInGrouped ?? []) {
+      const destCurr = bucket.destinationCurrency;
+      const destAmt = Number(bucket._sum?.destinationAmount ?? 0);
+      if (!destCurr || destAmt === 0) continue;
+      hasNativeBreakdown = true;
+      if (destCurr === Currency.VES) realVes += destAmt;
+      else if (destCurr === Currency.EUR) realEur += destAmt;
+      else realUsd += destAmt;
     }
 
     const bcvUsd = latestRates?.bcvUsd?.rate ?? 0;
@@ -293,37 +341,62 @@ export class TransactionsService {
       if (bal === 0) continue;
 
       if (acc.currency === Currency.USD) {
+        realUsd += bal;
         initialBalanceUsd += bal;
         initialBalanceVes += bcvUsd > 0 ? bal * bcvUsd : 0;
       } else if (acc.currency === Currency.USDT) {
+        realUsd += bal;
         initialBalanceUsd += bal;
         initialBalanceVes += usdtRef > 0 ? bal * usdtRef : 0;
       } else if (acc.currency === Currency.VES) {
+        realVes += bal;
         initialBalanceVes += bal;
         initialBalanceUsd += bcvUsd > 0 ? bal / bcvUsd : 0;
       } else if (acc.currency === Currency.EUR) {
+        realEur += bal;
         const vesVal = bcvEur > 0 ? bal * bcvEur : 0;
         initialBalanceVes += vesVal;
         initialBalanceUsd += bcvUsd > 0 && vesVal > 0 ? vesVal / bcvUsd : bal;
       }
     }
 
-    const netUsd = this.round2(initialBalanceUsd + totalIncomeUsd - totalExpenseUsd);
+    const historicalNetUsd = this.round2(initialBalanceUsd + totalIncomeUsd - totalExpenseUsd);
     const historicalNetVes = this.round2(initialBalanceVes + totalIncomeVes - totalExpenseVes);
-    const currentNetVes = bcvUsd > 0 ? this.round2(netUsd * bcvUsd) : historicalNetVes;
 
+    // VES stays intact in native Bs.; USD reflects live realVes / bcvUsd
+    const netVes = hasNativeBreakdown
+      ? this.round2(
+          realVes + (bcvUsd > 0 ? realUsd * bcvUsd : 0) + (bcvEur > 0 ? realEur * bcvEur : 0),
+        )
+      : historicalNetVes;
+
+    const netUsd =
+      hasNativeBreakdown && bcvUsd > 0
+        ? this.round2(
+            realUsd + realVes / bcvUsd + (bcvEur > 0 ? (realEur * bcvEur) / bcvUsd : realEur),
+          )
+        : historicalNetUsd;
+
+    // Compare current netUsd against historical anchor (or previous BCV rate if available)
     const prevBcvUsd = latestRates?.previousBcvUsd?.rate ?? 0;
-    const baselineVes =
-      historicalNetVes !== currentNetVes && historicalNetVes !== 0
-        ? historicalNetVes
-        : prevBcvUsd > 0
-          ? this.round2(netUsd * prevBcvUsd)
-          : historicalNetVes;
+    const prevRateNetUsd =
+      hasNativeBreakdown && prevBcvUsd > 0
+        ? this.round2(
+            realUsd +
+              realVes / prevBcvUsd +
+              (bcvEur > 0 ? (realEur * bcvEur) / prevBcvUsd : realEur),
+          )
+        : historicalNetUsd;
 
-    const netVesChange = this.round2(currentNetVes - baselineVes);
-    const netVesChangePercent =
-      baselineVes !== 0 && netVesChange !== 0
-        ? this.round2((netVesChange / Math.abs(baselineVes)) * 100)
+    const baselineUsd =
+      Math.abs(netUsd - historicalNetUsd) >= 0.01 && historicalNetUsd !== 0
+        ? historicalNetUsd
+        : prevRateNetUsd;
+
+    const netUsdChange = this.round2(netUsd - baselineUsd);
+    const netUsdChangePercent =
+      baselineUsd !== 0 && netUsdChange !== 0
+        ? this.round2((netUsdChange / Math.abs(baselineUsd)) * 100)
         : 0;
 
     return {
@@ -337,12 +410,15 @@ export class TransactionsService {
         totalIncomeUsd: this.round2(totalIncomeUsd),
         totalExpenseUsd: this.round2(totalExpenseUsd),
         netUsd,
+        historicalNetUsd,
+        netUsdChange,
+        netUsdChangePercent,
         totalIncomeVes: this.round2(totalIncomeVes),
         totalExpenseVes: this.round2(totalExpenseVes),
-        netVes: currentNetVes,
+        netVes,
         historicalNetVes,
-        netVesChange,
-        netVesChangePercent,
+        netVesChange: 0,
+        netVesChangePercent: 0,
         currentBcvRate: bcvUsd,
         bcvChangePercent: latestRates?.bcvUsdChangePercent ?? 0,
       },

@@ -332,27 +332,27 @@ export default function TransactionsPage() {
           </p>
         </div>
         <div className="neu-card rounded-2xl p-4">
-          <p className="text-xs text-slate-500">Balance neto</p>
-          <p className="tabular-nums mt-1 text-xl font-bold text-slate-900 dark:text-white">
-            {formatMoney(summary?.netUsd ?? 0, 'USD')}
-          </p>
-          <div className="mt-0.5 flex flex-wrap items-center gap-1.5">
-            <p className="tabular-nums text-xs text-slate-500">
-              {formatMoney(summary?.netVes ?? 0, 'VES')}
-            </p>
-            {(summary?.netVesChangePercent ?? 0) !== 0 && (
+          <div className="flex items-center justify-between gap-2">
+            <p className="text-xs text-slate-500">Balance neto</p>
+            {(summary?.netUsdChangePercent ?? 0) !== 0 && (
               <span
                 className={`tabular-nums rounded-full px-1.5 py-0.5 text-[10px] font-bold ${
-                  (summary?.netVesChangePercent ?? 0) > 0
+                  (summary?.netUsdChangePercent ?? 0) > 0
                     ? 'bg-emerald-500/12 text-emerald-700 dark:text-emerald-400'
                     : 'bg-rose-500/12 text-rose-600 dark:text-rose-400'
                 }`}
               >
-                {(summary?.netVesChangePercent ?? 0) > 0 ? '+' : ''}
-                {(summary?.netVesChangePercent ?? 0).toFixed(2)}%
+                {(summary?.netUsdChangePercent ?? 0) > 0 ? '+' : ''}
+                {(summary?.netUsdChangePercent ?? 0).toFixed(2)}%
               </span>
             )}
           </div>
+          <p className="tabular-nums mt-1 text-xl font-bold text-slate-900 dark:text-white">
+            {formatMoney(summary?.netUsd ?? 0, 'USD')}
+          </p>
+          <p className="tabular-nums mt-0.5 text-xs text-slate-500">
+            {formatMoney(summary?.netVes ?? 0, 'VES')}
+          </p>
         </div>
       </section>
 
