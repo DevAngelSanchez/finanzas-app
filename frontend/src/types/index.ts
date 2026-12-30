@@ -98,6 +98,7 @@ export interface Transaction {
   destinationAccount?: Account | null;
   contact?: Contact | null;
   category?: Category | null;
+  categories?: Category[];
   items?: TransactionItem[];
 }
 

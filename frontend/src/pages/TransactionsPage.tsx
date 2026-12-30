@@ -476,7 +476,11 @@ export default function TransactionsPage() {
                     ? ` · ${tx.account.name} → ${tx.destinationAccount.name}`
                     : ''}
                   {tx.contact ? ` · ${tx.contact.name}` : ''}
-                  {tx.category ? ` · ${tx.category.name}` : ''}
+                  {tx.categories && tx.categories.length > 0
+                    ? ` · ${tx.categories.map((c) => c.name).join(', ')}`
+                    : tx.category
+                      ? ` · ${tx.category.name}`
+                      : ''}
                 </p>
               </div>
 
@@ -557,7 +561,9 @@ export default function TransactionsPage() {
                       <p className="font-medium text-slate-700 dark:text-slate-200">
                         {tx.type === 'TRANSFER'
                           ? 'Transferencia propia'
-                          : tx.category?.name || 'Sin categoría'}
+                          : tx.categories && tx.categories.length > 0
+                            ? tx.categories.map((c) => c.name).join(', ')
+                            : tx.category?.name || 'Sin categoría'}
                       </p>
                       <p>
                         {tx.type === 'TRANSFER' && tx.account && tx.destinationAccount
@@ -650,11 +656,19 @@ export default function TransactionsPage() {
                   ? `${selectedTx.type === 'INCOME' ? 'En' : 'De'} ${selectedTx.account.name}`
                   : 'Sin cuenta enlazada'}
               </span>
-              {selectedTx.category && (
-                <span className="neu-inset-sm rounded-full px-2.5 py-1 font-medium text-slate-600 dark:text-slate-300">
-                  {selectedTx.category.name}
+              {(selectedTx.categories && selectedTx.categories.length > 0
+                ? selectedTx.categories
+                : selectedTx.category
+                  ? [selectedTx.category]
+                  : []
+              ).map((cat) => (
+                <span
+                  key={cat.id}
+                  className="neu-inset-sm rounded-full px-2.5 py-1 font-medium text-slate-600 dark:text-slate-300"
+                >
+                  {cat.name}
                 </span>
-              )}
+              ))}
               {selectedTx.contact && (
                 <span className="neu-inset-sm rounded-full px-2.5 py-1 font-medium text-slate-600 dark:text-slate-300">
                   {selectedTx.contact.name}
@@ -767,11 +781,19 @@ export default function TransactionsPage() {
                   ? `${selectedTx.type === 'INCOME' ? 'En' : 'De'} ${selectedTx.account.name}`
                   : 'Sin cuenta enlazada'}
               </span>
-              {selectedTx.category && (
-                <span className="neu-inset-sm rounded-full px-2.5 py-1 font-medium text-slate-600 dark:text-slate-300">
-                  {selectedTx.category.name}
+              {(selectedTx.categories && selectedTx.categories.length > 0
+                ? selectedTx.categories
+                : selectedTx.category
+                  ? [selectedTx.category]
+                  : []
+              ).map((cat) => (
+                <span
+                  key={cat.id}
+                  className="neu-inset-sm rounded-full px-2.5 py-1 font-medium text-slate-600 dark:text-slate-300"
+                >
+                  {cat.name}
                 </span>
-              )}
+              ))}
               {selectedTx.reference && (
                 <span className="neu-inset-sm tabular-nums rounded-full px-2.5 py-1 font-medium text-slate-600 dark:text-slate-300">
                   Ref. {selectedTx.reference}

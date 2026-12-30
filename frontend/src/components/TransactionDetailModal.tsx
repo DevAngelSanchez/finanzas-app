@@ -97,11 +97,19 @@ export default function TransactionDetailModal({
                 <Wallet className="h-3.5 w-3.5 text-slate-500" />
                 {accountLabel}
               </span>
-              {transaction.category && (
-                <span className="neu-inset-sm rounded-full px-2.5 py-1 font-medium text-slate-600 dark:text-slate-300">
-                  {transaction.category.name}
+              {(transaction.categories && transaction.categories.length > 0
+                ? transaction.categories
+                : transaction.category
+                  ? [transaction.category]
+                  : []
+              ).map((cat) => (
+                <span
+                  key={cat.id}
+                  className="neu-inset-sm rounded-full px-2.5 py-1 font-medium text-slate-600 dark:text-slate-300"
+                >
+                  {cat.name}
                 </span>
-              )}
+              ))}
               {transaction.contact && (
                 <span className="neu-inset-sm rounded-full px-2.5 py-1 font-medium text-slate-600 dark:text-slate-300">
                   {transaction.contact.name}

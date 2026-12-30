@@ -66,6 +66,12 @@ export class ConfirmReceiptDto {
   @IsUUID()
   categoryId?: string;
 
+  @ApiPropertyOptional({ type: [String] })
+  @IsOptional()
+  @IsArray()
+  @IsUUID('4', { each: true })
+  categoryIds?: string[];
+
   @ApiPropertyOptional()
   @IsOptional()
   @IsUUID()

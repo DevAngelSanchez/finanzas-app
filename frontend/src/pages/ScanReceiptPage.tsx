@@ -15,6 +15,7 @@ import {
   UserCheck,
   Wallet,
 } from 'lucide-react';
+import CategoryMultiSelect from '../components/CategoryMultiSelect';
 import { useToast } from '../context/ToastContext';
 import { apiRequest, apiUpload } from '../lib/api';
 import { estimateConversion, formatMoney } from '../lib/currency';
@@ -65,7 +66,7 @@ export default function ScanReceiptPage() {
   const [description, setDescription] = useState('');
   const [reference, setReference] = useState('');
   const [accountId, setAccountId] = useState('');
-  const [categoryId, setCategoryId] = useState('');
+  const [categoryIds, setCategoryIds] = useState<string[]>([]);
   const [contactId, setContactId] = useState('');
   const [newContactName, setNewContactName] = useState('');
   const [newContactType, setNewContactType] = useState<ContactType>('PERSON');
@@ -121,7 +122,7 @@ export default function ScanReceiptPage() {
       setTransactionDate(res.extracted.transactionDate);
       setDescription(res.extracted.description);
       setReference(res.extracted.reference ?? '');
-      setCategoryId(res.matchedCategoryId ?? '');
+      setCategoryIds(res.matchedCategoryId ? [res.matchedCategoryId] : []);
       setContactId(res.matchedContactId ?? '');
 
       // Auto-select matched account, or fallback to first account with same currency
@@ -178,7 +179,8 @@ export default function ScanReceiptPage() {
           description: description || undefined,
           reference: reference.trim() || undefined,
           accountId: accountId || undefined,
-          categoryId: categoryId || undefined,
+          categoryId: categoryIds[0] || undefined,
+          categoryIds: categoryIds.length > 0 ? categoryIds : undefined,
           contactId: contactId || undefined,
           newContactName: willCreateContact ? newContactName.trim() : undefined,
           newContactType,
@@ -222,10 +224,6 @@ export default function ScanReceiptPage() {
     currency,
     rates,
     manualRate ? parseDecimal(manualRate) : undefined,
-  );
-
-  const filteredCategories = categories.filter((c) =>
-    type === 'INCOME' ? c.type === 'INCOME' : c.type === 'EXPENSE',
   );
 
   const detectedBank = findBankByCode(scanResult?.extracted.originBankCode);
@@ -557,35 +555,13 @@ export default function ScanReceiptPage() {
                   </div>
                 )}
 
-              {/* 1-Tap Category Chips */}
-              {filteredCategories.length > 0 && (
-                <div className="space-y-1.5">
-                  <label className="block text-xs text-slate-500">Categoría</label>
-                  <div className="flex flex-wrap gap-2">
-                    {filteredCategories.map((c) => {
-                      const active = categoryId === c.id;
-                      return (
-                        <button
-                          key={c.id}
-                          type="button"
-                          onClick={() => setCategoryId(active ? '' : c.id)}
-                          className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold transition ${
-                            active
-                              ? 'neu-inset text-slate-900 dark:text-white'
-                              : 'neu-btn text-slate-600 dark:text-slate-300'
-                          }`}
-                        >
-                          <span
-                            className="h-2 w-2 rounded-full"
-                            style={{ backgroundColor: c.color || '#475569' }}
-                          />
-                          {c.name}
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
-              )}
+              {/* Multi-Category Chips + Quick Create */}
+              <CategoryMultiSelect
+                categories={categories}
+                type={type === 'INCOME' ? 'INCOME' : 'EXPENSE'}
+                selectedIds={categoryIds}
+                onChange={setCategoryIds}
+              />
 
               {/* Bank Fee Presets (for Pago Móvil / transfers) */}
               {type === 'EXPENSE' && (

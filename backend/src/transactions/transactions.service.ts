@@ -35,6 +35,14 @@ export class TransactionsService {
       dto.rateSource,
     );
 
+    const allCategoryIds = Array.from(
+      new Set([
+        ...(dto.categoryIds ?? []).filter(Boolean),
+        ...(dto.categoryId ? [dto.categoryId] : []),
+      ]),
+    );
+    const primaryCategoryId = allCategoryIds[0] ?? null;
+
     const created = await this.prisma.transaction.create({
       data: {
         userId,
@@ -50,7 +58,10 @@ export class TransactionsService {
         reference: dto.reference?.trim() || null,
         accountId: dto.accountId || null,
         contactId: dto.contactId || null,
-        categoryId: dto.categoryId || null,
+        categoryId: primaryCategoryId,
+        ...(allCategoryIds.length > 0
+          ? { categories: { connect: allCategoryIds.map((id) => ({ id })) } }
+          : {}),
         receiptId: dto.receiptId || null,
         createdViaAi: dto.createdViaAi ?? false,
         ...(dto.items?.length
@@ -71,9 +82,45 @@ export class TransactionsService {
         destinationAccount: true,
         contact: true,
         category: true,
+        categories: true,
         items: true,
       },
     });
+
+    const fee = this.round2(dto.feeAmount ?? 0);
+    if (fee > 0 && dto.type === TransactionType.EXPENSE) {
+      let feeCategory = await this.prisma.category.findFirst({
+        where: {
+          userId,
+          type: CategoryType.EXPENSE,
+          name: { equals: 'Comisiones', mode: 'insensitive' },
+        },
+      });
+
+      if (!feeCategory) {
+        feeCategory = await this.prisma.category.create({
+          data: {
+            userId,
+            name: 'Comisiones',
+            type: CategoryType.EXPENSE,
+            color: '#64748b',
+          },
+        });
+      }
+
+      await this.create(userId, {
+        type: TransactionType.EXPENSE,
+        originalAmount: fee,
+        originalCurrency: dto.originalCurrency,
+        transactionDate: txDate.toISOString(),
+        description: `Comisión bancaria — ${dto.description?.trim() || 'Movimiento'}`,
+        reference: dto.reference?.trim() || undefined,
+        manualRate: dto.manualRate,
+        rateSource: dto.rateSource,
+        accountId: dto.accountId,
+        categoryId: feeCategory.id,
+      });
+    }
 
     return this.serializeTransaction(created);
   }
@@ -197,16 +244,37 @@ export class TransactionsService {
     const limit = Math.min(Math.max(filters.limit ?? 25, 1), 100);
     const search = filters.search?.trim();
 
+    const andConditions: Prisma.TransactionWhereInput[] = [];
+    if (filters.categoryId) {
+      andConditions.push({
+        OR: [
+          { categoryId: filters.categoryId },
+          { categories: { some: { id: filters.categoryId } } },
+        ],
+      });
+    }
+    if (filters.accountId) {
+      andConditions.push({
+        OR: [{ accountId: filters.accountId }, { destinationAccountId: filters.accountId }],
+      });
+    }
+    if (search) {
+      andConditions.push({
+        OR: [
+          { description: { contains: search, mode: 'insensitive' } },
+          { reference: { contains: search, mode: 'insensitive' } },
+          { contact: { name: { contains: search, mode: 'insensitive' } } },
+          { category: { name: { contains: search, mode: 'insensitive' } } },
+          { categories: { some: { name: { contains: search, mode: 'insensitive' } } } },
+          { items: { some: { name: { contains: search, mode: 'insensitive' } } } },
+        ],
+      });
+    }
+
     const where: Prisma.TransactionWhereInput = {
       userId,
       ...(filters.type ? { type: filters.type } : {}),
-      ...(filters.categoryId ? { categoryId: filters.categoryId } : {}),
       ...(filters.contactId ? { contactId: filters.contactId } : {}),
-      ...(filters.accountId
-        ? {
-            OR: [{ accountId: filters.accountId }, { destinationAccountId: filters.accountId }],
-          }
-        : {}),
       ...(filters.currency ? { originalCurrency: filters.currency } : {}),
       ...(filters.from || filters.to
         ? {
@@ -216,17 +284,7 @@ export class TransactionsService {
             },
           }
         : {}),
-      ...(search
-        ? {
-            OR: [
-              { description: { contains: search, mode: 'insensitive' } },
-              { reference: { contains: search, mode: 'insensitive' } },
-              { contact: { name: { contains: search, mode: 'insensitive' } } },
-              { category: { name: { contains: search, mode: 'insensitive' } } },
-              { items: { some: { name: { contains: search, mode: 'insensitive' } } } },
-            ],
-          }
-        : {}),
+      ...(andConditions.length > 0 ? { AND: andConditions } : {}),
     };
 
     const [rows, total, grouped, transferInGrouped, activeAccounts, latestRates] = await Promise.all([
@@ -237,6 +295,7 @@ export class TransactionsService {
           destinationAccount: true,
           contact: true,
           category: true,
+          categories: true,
           items: true,
         },
         orderBy: [{ transactionDate: 'desc' }, { createdAt: 'desc' }],
@@ -433,6 +492,7 @@ export class TransactionsService {
         destinationAccount: true,
         contact: true,
         category: true,
+        categories: true,
         items: true,
         receipt: true,
       },

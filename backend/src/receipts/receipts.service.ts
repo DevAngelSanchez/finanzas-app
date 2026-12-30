@@ -269,6 +269,7 @@ export class ReceiptsService {
       rateSource: dto.rateSource,
       accountId: dto.accountId,
       categoryId: dto.categoryId,
+      categoryIds: dto.categoryIds,
       contactId,
       receiptId: receipt.id,
       createdViaAi: true,

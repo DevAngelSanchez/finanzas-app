@@ -151,8 +151,9 @@ model Category {
   createdAt DateTime     @default(now()) @map("created_at")
   updatedAt DateTime     @updatedAt @map("updated_at")
 
-  user         User          @relation(fields: [userId], references: [id], onDelete: Cascade)
-  transactions Transaction[]
+  user              User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  transactions      Transaction[]
+  multiTransactions Transaction[] @relation("TransactionCategories")
 
   @@unique([userId, name, type])
   @@index([userId])
@@ -220,6 +221,7 @@ model Transaction {
   destinationAccount Account?          @relation("TransferDestination", fields: [destinationAccountId], references: [id], onDelete: SetNull)
   contact            Contact?          @relation(fields: [contactId], references: [id], onDelete: SetNull)
   category        Category?         @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+  categories      Category[]        @relation("TransactionCategories")
   receipt         Receipt?          @relation(fields: [receiptId], references: [id], onDelete: SetNull)
   items           TransactionItem[]
   debtInstallment DebtInstallment?

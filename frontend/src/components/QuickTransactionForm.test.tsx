@@ -1,3 +1,4 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import QuickTransactionForm from './QuickTransactionForm';
@@ -15,8 +16,10 @@ describe('QuickTransactionForm', () => {
     } as Response);
     const onSuccess = vi.fn();
 
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     render(
-      <QuickTransactionForm
+      <QueryClientProvider client={qc}>
+        <QuickTransactionForm
         accounts={[
           {
             id: 'acc-usd',
@@ -54,7 +57,8 @@ describe('QuickTransactionForm', () => {
           usdtRef: null,
         }}
         onSuccess={onSuccess}
-      />,
+      />
+      </QueryClientProvider>,
     );
 
     // Switch to VES -> auto-matches Pago Móvil Bs.

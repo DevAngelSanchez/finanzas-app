@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import { ChevronDown, ChevronUp } from 'lucide-react';
 import { apiRequest } from '../lib/api';
 import { estimateConversion, formatMoney } from '../lib/currency';
@@ -11,8 +11,10 @@ import type {
   LatestRates,
   TransactionType,
 } from '../types';
+import CategoryMultiSelect from './CategoryMultiSelect';
 
 const CURRENCIES: Currency[] = ['USD', 'VES', 'USDT', 'EUR'];
+type FeeMode = 'none' | 'pago_movil' | 'percent' | 'fixed';
 
 interface QuickTransactionFormProps {
   accounts: Account[];
@@ -34,8 +36,13 @@ export default function QuickTransactionForm({
   const [type, setType] = useState<TransactionType>('EXPENSE');
   const [amount, setAmount] = useState('');
   const [currency, setCurrency] = useState<Currency>('USD');
-  const [categoryId, setCategoryId] = useState('');
+  const [categoryIds, setCategoryIds] = useState<string[]>([]);
   const [description, setDescription] = useState('');
+
+  // Bank fee (optional for expenses)
+  const [feeMode, setFeeMode] = useState<FeeMode>('none');
+  const [customFeePercent, setCustomFeePercent] = useState('0,3');
+  const [fixedFeeAmount, setFixedFeeAmount] = useState('');
 
   // Progressive disclosure (optional details)
   const [showMore, setShowMore] = useState(false);
@@ -55,12 +62,23 @@ export default function QuickTransactionForm({
     setAccountId(match?.id ?? '');
   }, [currency, accounts, accountManuallyPicked]);
 
-  const filteredCategories = categories.filter((c) =>
-    type === 'INCOME' ? c.type === 'INCOME' : c.type === 'EXPENSE',
-  );
-
   const numericAmount = parseDecimal(amount);
+  const validAmount = Number.isFinite(numericAmount) && numericAmount > 0 ? numericAmount : 0;
   const numericManualRate = manualRate ? parseDecimal(manualRate) : undefined;
+
+  const computedFee = useMemo(() => {
+    if (type !== 'EXPENSE' || validAmount <= 0) return 0;
+    if (feeMode === 'pago_movil') return Math.round(validAmount * 0.003 * 100) / 100;
+    if (feeMode === 'percent') {
+      const pct = parseDecimal(customFeePercent);
+      return Number.isFinite(pct) && pct > 0 ? Math.round(validAmount * (pct / 100) * 100) / 100 : 0;
+    }
+    if (feeMode === 'fixed') {
+      const fix = parseDecimal(fixedFeeAmount);
+      return Number.isFinite(fix) && fix > 0 ? Math.round(fix * 100) / 100 : 0;
+    }
+    return 0;
+  }, [type, validAmount, feeMode, customFeePercent, fixedFeeAmount]);
 
   const preview = estimateConversion(
     numericAmount,
@@ -105,16 +123,20 @@ export default function QuickTransactionForm({
           transactionDate: `${transactionDate}T12:00:00.000Z`,
           description: description.trim() || undefined,
           accountId: accountId || undefined,
-          categoryId: categoryId || undefined,
+          categoryId: categoryIds[0] || undefined,
+          categoryIds: categoryIds.length > 0 ? categoryIds : undefined,
           contactId: contactId || undefined,
           manualRate: parsedManualRate,
+          feeAmount: computedFee > 0 ? computedFee : undefined,
         }),
       });
       setAmount('');
       setDescription('');
       setManualRate('');
-      setCategoryId('');
+      setCategoryIds([]);
       setContactId('');
+      setFeeMode('none');
+      setFixedFeeAmount('');
       setShowMore(false);
       await onSuccess();
     } catch (err) {
@@ -132,7 +154,7 @@ export default function QuickTransactionForm({
           type="button"
           onClick={() => {
             setType('EXPENSE');
-            setCategoryId('');
+            setCategoryIds([]);
           }}
           className={`rounded-xl py-2 font-semibold ${
             type === 'EXPENSE'
@@ -146,7 +168,8 @@ export default function QuickTransactionForm({
           type="button"
           onClick={() => {
             setType('INCOME');
-            setCategoryId('');
+            setCategoryIds([]);
+            setFeeMode('none');
           }}
           className={`rounded-xl py-2 font-semibold ${
             type === 'INCOME'
@@ -211,37 +234,13 @@ export default function QuickTransactionForm({
         </div>
       </div>
 
-      {/* Step 3: 1-Tap Category Chips */}
-      {filteredCategories.length > 0 && (
-        <div className="space-y-1.5">
-          <p className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
-            Categoría (1 toque)
-          </p>
-          <div className="flex flex-wrap gap-2">
-            {filteredCategories.map((cat) => {
-              const active = categoryId === cat.id;
-              return (
-                <button
-                  key={cat.id}
-                  type="button"
-                  onClick={() => setCategoryId(active ? '' : cat.id)}
-                  className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold ${
-                    active
-                      ? 'neu-inset text-slate-900 dark:text-white'
-                      : 'neu-btn text-slate-600 dark:text-slate-300'
-                  }`}
-                >
-                  <span
-                    className="h-2 w-2 rounded-full"
-                    style={{ backgroundColor: cat.color || '#475569' }}
-                  />
-                  {cat.name}
-                </button>
-              );
-            })}
-          </div>
-        </div>
-      )}
+      {/* Step 3: Multi-Category Chips + Quick Create */}
+      <CategoryMultiSelect
+        categories={categories}
+        type={type === 'INCOME' ? 'INCOME' : 'EXPENSE'}
+        selectedIds={categoryIds}
+        onChange={setCategoryIds}
+      />
 
       {/* Step 4: Optional Concept */}
       <input
@@ -251,6 +250,61 @@ export default function QuickTransactionForm({
         placeholder="Nota rápida (ej. Café, Supermercado, Pago Móvil)..."
         className="neu-input h-11 w-full rounded-xl px-3.5 text-sm"
       />
+
+      {/* Optional Bank Fee Presets (only for Expense) */}
+      {type === 'EXPENSE' && (
+        <div className="space-y-2">
+          <div className="flex items-center justify-between">
+            <span className="text-[11px] font-medium text-slate-500">Comisión bancaria</span>
+            {computedFee > 0 && (
+              <span className="tabular-nums text-[11px] font-bold text-rose-600 dark:text-rose-400">
+                +{formatMoney(computedFee, currency)} (Comisiones)
+              </span>
+            )}
+          </div>
+          <div className="grid grid-cols-4 gap-1.5">
+            {[
+              { id: 'none' as const, label: '0%' },
+              { id: 'pago_movil' as const, label: '0,3% PM' },
+              { id: 'percent' as const, label: 'Otro %' },
+              { id: 'fixed' as const, label: 'Fijo' },
+            ].map((opt) => (
+              <button
+                key={opt.id}
+                type="button"
+                onClick={() => setFeeMode(opt.id)}
+                className={`min-h-[34px] rounded-xl px-2 text-[11px] font-semibold transition ${
+                  feeMode === opt.id
+                    ? 'neu-inset text-slate-900 dark:text-white'
+                    : 'neu-btn text-slate-600 dark:text-slate-300'
+                }`}
+              >
+                {opt.label}
+              </button>
+            ))}
+          </div>
+          {feeMode === 'percent' && (
+            <input
+              type="text"
+              inputMode="decimal"
+              value={customFeePercent}
+              onChange={(e) => setCustomFeePercent(sanitizeDecimalInput(e.target.value))}
+              placeholder="Porcentaje (ej. 0,5)"
+              className="neu-input h-9 w-full rounded-xl px-3 text-xs"
+            />
+          )}
+          {feeMode === 'fixed' && (
+            <input
+              type="text"
+              inputMode="decimal"
+              value={fixedFeeAmount}
+              onChange={(e) => setFixedFeeAmount(sanitizeDecimalInput(e.target.value))}
+              placeholder={`Comisión fija en ${currency}`}
+              className="neu-input h-9 w-full rounded-xl px-3 text-xs"
+            />
+          )}
+        </div>
+      )}
 
       {/* Step 5: Progressive Disclosure for Advanced Fields */}
       <div>

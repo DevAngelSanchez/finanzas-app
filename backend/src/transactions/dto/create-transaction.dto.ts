@@ -11,6 +11,7 @@ import {
   IsPositive,
   IsString,
   IsUUID,
+  Min,
   ValidateNested,
 } from 'class-validator';
 
@@ -90,6 +91,21 @@ export class CreateTransactionDto {
   @IsOptional()
   @IsUUID()
   categoryId?: string;
+
+  @ApiPropertyOptional({ type: [String], description: 'Lista de IDs de categorías asociadas al movimiento' })
+  @IsOptional()
+  @IsArray()
+  @IsUUID('4', { each: true })
+  categoryIds?: string[];
+
+  @ApiPropertyOptional({
+    example: 15.03,
+    description: 'Comisión bancaria opcional en moneda original (crea gasto automático en Comisiones)',
+  })
+  @IsOptional()
+  @IsNumber()
+  @Min(0)
+  feeAmount?: number;
 
   @ApiPropertyOptional()
   @IsOptional()
