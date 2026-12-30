@@ -118,7 +118,7 @@ export default function TransactionDetailModal({
                   className={`text-base font-bold ${
                     transaction.type === 'INCOME'
                       ? 'text-emerald-700 dark:text-emerald-400'
-                      : 'text-slate-900 dark:text-white'
+                      : 'text-rose-600 dark:text-rose-400'
                   }`}
                 >
                   {transaction.type === 'INCOME' ? '+' : '-'}

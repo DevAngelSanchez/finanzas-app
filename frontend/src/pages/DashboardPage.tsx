@@ -338,7 +338,7 @@ export default function DashboardPage() {
                       className={`font-bold ${
                         tx.type === 'INCOME'
                           ? 'text-emerald-700 dark:text-emerald-400'
-                          : 'text-slate-800 dark:text-white'
+                          : 'text-rose-600 dark:text-rose-400'
                       }`}
                     >
                       {tx.type === 'INCOME' ? '+' : '-'}

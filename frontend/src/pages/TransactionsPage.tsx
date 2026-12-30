@@ -451,7 +451,7 @@ export default function TransactionsPage() {
                   className={`text-sm font-bold ${
                     tx.type === 'INCOME'
                       ? 'text-emerald-700 dark:text-emerald-400'
-                      : 'text-slate-900 dark:text-white'
+                      : 'text-rose-600 dark:text-rose-400'
                   }`}
                 >
                   {tx.type === 'INCOME' ? '+' : '-'}
@@ -528,7 +528,7 @@ export default function TransactionsPage() {
                         className={
                           tx.type === 'INCOME'
                             ? 'font-semibold text-emerald-700 dark:text-emerald-400'
-                            : 'text-slate-700 dark:text-slate-300'
+                            : 'font-semibold text-rose-600 dark:text-rose-400'
                         }
                       >
                         {tx.type === 'INCOME' ? '+' : '-'}
@@ -536,7 +536,13 @@ export default function TransactionsPage() {
                       </span>
                     </td>
                     <td className="tabular-nums whitespace-nowrap px-4 py-3 text-right">
-                      <p className="text-sm font-bold text-slate-900 dark:text-white">
+                      <p
+                        className={`text-sm font-bold ${
+                          tx.type === 'INCOME'
+                            ? 'text-emerald-700 dark:text-emerald-400'
+                            : 'text-rose-600 dark:text-rose-400'
+                        }`}
+                      >
                         {formatMoney(tx.amountUsd, 'USD')}
                       </p>
                       <p className="text-[11px] text-slate-500">

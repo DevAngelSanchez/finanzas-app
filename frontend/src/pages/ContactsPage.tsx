@@ -411,7 +411,13 @@ export default function ContactsPage() {
                       <p className="text-[11px] text-slate-500">{tx.transactionDate.slice(0, 10)}</p>
                     </div>
                     <div className="tabular-nums text-right">
-                      <p className="font-bold text-slate-900 dark:text-white">
+                      <p
+                        className={`font-bold ${
+                          tx.type === 'INCOME'
+                            ? 'text-emerald-700 dark:text-emerald-400'
+                            : 'text-rose-600 dark:text-rose-400'
+                        }`}
+                      >
                         {tx.type === 'INCOME' ? '+' : '-'}
                         {formatMoney(tx.amountUsd, 'USD')}
                       </p>
