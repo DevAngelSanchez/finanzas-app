@@ -11,6 +11,7 @@ import {
   IsPositive,
   IsString,
   IsUUID,
+  Min,
   ValidateNested,
 } from 'class-validator';
 import { CreateTransactionItemDto } from '../../transactions/dto/create-transaction.dto';
@@ -94,6 +95,15 @@ export class ConfirmReceiptDto {
   @IsOptional()
   @IsBoolean()
   createContactIfMissing?: boolean;
+
+  @ApiPropertyOptional({
+    example: 15.03,
+    description: 'Comisión bancaria en la moneda original (se registra como gasto en categoría Comisiones)',
+  })
+  @IsOptional()
+  @IsNumber()
+  @Min(0)
+  feeAmount?: number;
 
   @ApiPropertyOptional({ type: [CreateTransactionItemDto] })
   @IsOptional()

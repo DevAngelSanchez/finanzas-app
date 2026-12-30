@@ -6,7 +6,7 @@ import {
   ServiceUnavailableException,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { ContactType, Currency, Prisma, ReceiptStatus, TransactionType } from '@prisma/client';
+import { CategoryType, ContactType, Currency, Prisma, ReceiptStatus, TransactionType } from '@prisma/client';
 import { randomUUID } from 'crypto';
 import { promises as fs } from 'fs';
 import { extname, join } from 'path';
@@ -274,6 +274,41 @@ export class ReceiptsService {
       createdViaAi: true,
       items: dto.items,
     });
+
+    const fee = Math.round((dto.feeAmount ?? 0) * 100) / 100;
+    if (fee > 0) {
+      let feeCategory = await this.prisma.category.findFirst({
+        where: {
+          userId,
+          type: CategoryType.EXPENSE,
+          name: { equals: 'Comisiones', mode: 'insensitive' },
+        },
+      });
+
+      if (!feeCategory) {
+        feeCategory = await this.prisma.category.create({
+          data: {
+            userId,
+            name: 'Comisiones',
+            type: CategoryType.EXPENSE,
+            color: '#64748b',
+          },
+        });
+      }
+
+      await this.transactionsService.create(userId, {
+        type: TransactionType.EXPENSE,
+        originalAmount: fee,
+        originalCurrency: dto.originalCurrency,
+        transactionDate: dto.transactionDate,
+        description: `Comisión bancaria — ${dto.description?.trim() || 'Comprobante escaneado'}`,
+        reference: dto.reference,
+        manualRate: dto.manualRate,
+        rateSource: dto.rateSource,
+        accountId: dto.accountId,
+        categoryId: feeCategory.id,
+      });
+    }
 
     await this.prisma.receipt.update({
       where: { id: receipt.id },

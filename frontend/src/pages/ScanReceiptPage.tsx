@@ -1,4 +1,4 @@
-import { useState, type ChangeEvent, type FormEvent } from 'react';
+import { useMemo, useState, type ChangeEvent, type FormEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import {
@@ -18,8 +18,9 @@ import {
 import { useToast } from '../context/ToastContext';
 import { apiRequest, apiUpload } from '../lib/api';
 import { estimateConversion, formatMoney } from '../lib/currency';
-import { parseDecimal, sanitizeDecimalInput } from '../lib/number';
+import { formatNumberForInput, parseDecimal, sanitizeDecimalInput } from '../lib/number';
 import {
+  invalidateAfterCategoryChange,
   invalidateAfterContactChange,
   invalidateAfterTransactionChange,
   useAccountsQuery,
@@ -37,6 +38,8 @@ import type {
 } from '../types';
 
 const CURRENCIES: Currency[] = ['VES', 'USD', 'USDT', 'EUR'];
+
+type FeeMode = 'none' | 'pago_movil' | 'percent' | 'fixed';
 
 export default function ScanReceiptPage() {
   const navigate = useNavigate();
@@ -71,6 +74,29 @@ export default function ScanReceiptPage() {
   const [createContactIfMissing, setCreateContactIfMissing] = useState(false);
   const [manualRate, setManualRate] = useState('');
   const [items, setItems] = useState<ExtractedReceiptItem[]>([]);
+  const [feeMode, setFeeMode] = useState<FeeMode>('none');
+  const [customFeePercent, setCustomFeePercent] = useState('0,3');
+  const [fixedFeeAmount, setFixedFeeAmount] = useState('');
+
+  const parsedAmountNum = parseDecimal(amount);
+  const validAmountNum = Number.isFinite(parsedAmountNum) && parsedAmountNum > 0 ? parsedAmountNum : 0;
+
+  const computedFee = useMemo(() => {
+    if (type !== 'EXPENSE' || validAmountNum <= 0) return 0;
+    if (feeMode === 'pago_movil') {
+      return Math.round(validAmountNum * 0.003 * 100) / 100;
+    }
+    if (feeMode === 'percent') {
+      const pct = parseDecimal(customFeePercent);
+      if (!Number.isFinite(pct) || pct <= 0) return 0;
+      return Math.round(validAmountNum * (pct / 100) * 100) / 100;
+    }
+    if (feeMode === 'fixed') {
+      const fix = parseDecimal(fixedFeeAmount);
+      return Number.isFinite(fix) && fix > 0 ? Math.round(fix * 100) / 100 : 0;
+    }
+    return 0;
+  }, [type, validAmountNum, feeMode, customFeePercent, fixedFeeAmount]);
 
   const handleFileChange = async (e: ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -88,8 +114,10 @@ export default function ScanReceiptPage() {
 
       setScanResult(res);
       setType(res.extracted.type);
-      setAmount(res.extracted.amount ? String(res.extracted.amount) : '');
+      setAmount(res.extracted.amount ? formatNumberForInput(res.extracted.amount) : '');
       setCurrency(res.extracted.currency);
+      setFeeMode('none');
+      setFixedFeeAmount('');
       setTransactionDate(res.extracted.transactionDate);
       setDescription(res.extracted.description);
       setReference(res.extracted.reference ?? '');
@@ -159,6 +187,7 @@ export default function ScanReceiptPage() {
             ? newContactDocumentId.trim() || undefined
             : undefined,
           createContactIfMissing: willCreateContact,
+          feeAmount: computedFee > 0 ? computedFee : undefined,
           manualRate:
             parsedManualRate && Number.isFinite(parsedManualRate) ? parsedManualRate : undefined,
           items,
@@ -168,7 +197,14 @@ export default function ScanReceiptPage() {
       if (willCreateContact) {
         await invalidateAfterContactChange(queryClient);
       }
-      toast.success('Movimiento guardado desde el comprobante.');
+      if (computedFee > 0) {
+        await invalidateAfterCategoryChange(queryClient);
+      }
+      toast.success(
+        computedFee > 0
+          ? 'Movimiento y comisión bancaria guardados con éxito.'
+          : 'Movimiento guardado desde el comprobante.',
+      );
       navigate('/transactions');
     } catch (err) {
       setError(err instanceof Error ? err.message : 'No se pudo guardar el movimiento.');
@@ -548,6 +584,74 @@ export default function ScanReceiptPage() {
                       );
                     })}
                   </div>
+                </div>
+              )}
+
+              {/* Bank Fee Presets (for Pago Móvil / transfers) */}
+              {type === 'EXPENSE' && (
+                <div className="space-y-2">
+                  <div className="flex items-center justify-between">
+                    <label className="text-xs text-slate-500">Comisión bancaria</label>
+                    {computedFee > 0 && (
+                      <span className="tabular-nums text-xs font-bold text-rose-600 dark:text-rose-400">
+                        +{formatMoney(computedFee, currency)} (gasto)
+                      </span>
+                    )}
+                  </div>
+
+                  <div className="grid grid-cols-4 gap-1.5">
+                    {[
+                      { id: 'none' as const, label: '0%' },
+                      { id: 'pago_movil' as const, label: '0,3% PM' },
+                      { id: 'percent' as const, label: 'Otro %' },
+                      { id: 'fixed' as const, label: 'Fijo' },
+                    ].map((opt) => (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        onClick={() => setFeeMode(opt.id)}
+                        className={`min-h-[36px] rounded-xl px-2 text-xs font-semibold transition ${
+                          feeMode === opt.id
+                            ? 'neu-inset text-slate-900 dark:text-white'
+                            : 'neu-btn text-slate-600 dark:text-slate-300'
+                        }`}
+                      >
+                        {opt.label}
+                      </button>
+                    ))}
+                  </div>
+
+                  {feeMode === 'percent' && (
+                    <input
+                      type="text"
+                      inputMode="decimal"
+                      value={customFeePercent}
+                      onChange={(e) => setCustomFeePercent(sanitizeDecimalInput(e.target.value))}
+                      placeholder="Porcentaje (ej. 0,5)"
+                      className="neu-input h-10 w-full rounded-xl px-3 text-sm"
+                    />
+                  )}
+
+                  {feeMode === 'fixed' && (
+                    <input
+                      type="text"
+                      inputMode="decimal"
+                      value={fixedFeeAmount}
+                      onChange={(e) => setFixedFeeAmount(sanitizeDecimalInput(e.target.value))}
+                      placeholder={`Comisión fija en ${currency}`}
+                      className="neu-input h-10 w-full rounded-xl px-3 text-sm"
+                    />
+                  )}
+
+                  {computedFee > 0 && (
+                    <p className="tabular-nums text-[11px] text-slate-500">
+                      Total a descontar de la cuenta:{' '}
+                      <strong className="text-slate-800 dark:text-slate-100">
+                        {formatMoney(validAmountNum + computedFee, currency)}
+                      </strong>{' '}
+                      (la comisión se registra aparte en Comisiones).
+                    </p>
+                  )}
                 </div>
               )}
 
