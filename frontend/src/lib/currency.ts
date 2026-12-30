@@ -1,10 +1,19 @@
 import type { Currency, LatestRates } from '../types';
 
+/**
+ * Formats a number deterministically with '.' as thousands separator and ',' as decimal separator
+ * (e.g. 29000 -> "29.000,00", 1500000.5 -> "1.500.000,50"), even for 4-digit numbers.
+ */
+export function formatSpanishNumber(amount: number, decimals = 2): string {
+  const safe = Number.isFinite(amount) ? amount : 0;
+  const isNeg = safe < 0;
+  const [intPart, decPart] = Math.abs(safe).toFixed(decimals).split('.');
+  const groupedInt = intPart.replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+  return `${isNeg ? '-' : ''}${groupedInt}${decPart !== undefined ? `,${decPart}` : ''}`;
+}
+
 export function formatMoney(amount: number, currency: Currency): string {
-  const formatted = amount.toLocaleString('es-VE', {
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2,
-  });
+  const formatted = formatSpanishNumber(amount, 2);
 
   switch (currency) {
     case 'USD':

@@ -1,18 +1,21 @@
 import { useState, type FormEvent } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import { ChevronRight, Pencil, Plus, Trash2 } from 'lucide-react';
+import { ArrowLeftRight, ChevronRight, Pencil, Plus, Trash2 } from 'lucide-react';
 import ConfirmModal from '../components/ConfirmModal';
 import MobileSheet from '../components/MobileSheet';
+import QuickTransferForm from '../components/QuickTransferForm';
 import ResponsiveModal from '../components/ResponsiveModal';
 import TransactionDetailModal from '../components/TransactionDetailModal';
 import { useToast } from '../context/ToastContext';
 import { apiRequest } from '../lib/api';
 import { formatMoney } from '../lib/currency';
-import { parseDecimal, sanitizeDecimalInput } from '../lib/number';
+import { formatNumberForInput, parseDecimal, sanitizeDecimalInput } from '../lib/number';
 import {
   invalidateAfterAccountChange,
+  invalidateAfterCategoryChange,
   invalidateAfterTransactionChange,
   useAccountsQuery,
+  useLatestRatesQuery,
 } from '../lib/queries';
 import { findBankByCode, VENEZUELAN_BANKS } from '../lib/venezuelanBanks';
 import type { Account, AccountType, Currency, Transaction, TransactionsResponse } from '../types';
@@ -28,7 +31,9 @@ export default function AccountsPage() {
   const toast = useToast();
   const queryClient = useQueryClient();
   const { data: accounts = [] } = useAccountsQuery();
+  const { data: rates = null } = useLatestRatesQuery();
   const [mobileCreateOpen, setMobileCreateOpen] = useState(false);
+  const [transferOpen, setTransferOpen] = useState(false);
   const [name, setName] = useState('');
   const [type, setType] = useState<AccountType>('BANK');
   const [currency, setCurrency] = useState<Currency>('VES');
@@ -107,7 +112,7 @@ export default function AccountsPage() {
     setEditName(acc.name);
     setEditType(acc.type);
     setEditCurrency(acc.currency);
-    setEditInitialBalance(String(acc.initialBalance));
+    setEditInitialBalance(formatNumberForInput(acc.initialBalance));
     setEditBankCode(acc.bankCode ?? '');
     setEditAccountLast4(acc.accountLast4 ?? '');
     setEditError(null);
@@ -246,26 +251,50 @@ export default function AccountsPage() {
 
   return (
     <div className="space-y-6">
-      <div className="hidden md:block">
-        <h1 className="text-xl font-bold text-slate-800 dark:text-white">Cuentas y Billeteras</h1>
-        <p className="text-sm text-slate-500 dark:text-slate-400">
-          Registra dónde guardas y mueves tu dinero (Efectivo USD, Pago Móvil Bs., Binance, Tarjetas).
-        </p>
+      <div className="hidden items-center justify-between gap-4 md:flex">
+        <div>
+          <h1 className="text-xl font-bold text-slate-800 dark:text-white">Cuentas y Billeteras</h1>
+          <p className="text-sm text-slate-500 dark:text-slate-400">
+            Registra dónde guardas y mueves tu dinero (Efectivo USD, Pago Móvil Bs., Binance, Tarjetas).
+          </p>
+        </div>
+        {accounts.length >= 2 && (
+          <button
+            type="button"
+            onClick={() => setTransferOpen(true)}
+            className="neu-btn inline-flex items-center gap-2 rounded-xl px-4 py-2 text-sm font-semibold text-slate-700 dark:text-slate-200"
+          >
+            <ArrowLeftRight className="h-4 w-4" />
+            Transferir entre cuentas
+          </button>
+        )}
       </div>
 
       {/* Mobile Action Header */}
-      <div className="flex items-center justify-between gap-3 md:hidden">
+      <div className="flex items-center justify-between gap-2 md:hidden">
         <p className="text-xs font-medium text-slate-500 dark:text-slate-400">
           {accounts.length} cuentas activas
         </p>
-        <button
-          type="button"
-          onClick={() => setMobileCreateOpen(true)}
-          className="neu-btn-primary inline-flex h-10 items-center gap-1.5 rounded-xl px-4 text-xs font-semibold"
-        >
-          <Plus className="h-4 w-4" />
-          Nueva cuenta
-        </button>
+        <div className="flex items-center gap-2">
+          {accounts.length >= 2 && (
+            <button
+              type="button"
+              onClick={() => setTransferOpen(true)}
+              className="neu-btn inline-flex h-10 items-center gap-1.5 rounded-xl px-3 text-xs font-semibold text-slate-700 dark:text-slate-200"
+            >
+              <ArrowLeftRight className="h-3.5 w-3.5" />
+              Transferir
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={() => setMobileCreateOpen(true)}
+            className="neu-btn-primary inline-flex h-10 items-center gap-1.5 rounded-xl px-3.5 text-xs font-semibold"
+          >
+            <Plus className="h-4 w-4" />
+            Nueva
+          </button>
+        </div>
       </div>
 
       {/* Desktop Form */}
@@ -508,12 +537,32 @@ export default function AccountsPage() {
               </div>
             </div>
 
-            <div className="mt-4 flex items-baseline justify-between border-t neu-divider pt-3">
-              <span className="text-xs text-slate-500">Saldo inicial</span>
-              <span className="tabular-nums text-base font-bold text-slate-900 dark:text-white">
-                {acc.initialBalance.toLocaleString('es-VE', { minimumFractionDigits: 2 })}{' '}
-                {acc.currency}
-              </span>
+            <div className="mt-4 space-y-1 border-t neu-divider pt-3">
+              {(acc.currentBalance ?? acc.initialBalance) > 0 ? (
+                <>
+                  <div className="flex items-baseline justify-between">
+                    <span className="text-xs font-medium text-slate-500">Saldo actual</span>
+                    <span className="tabular-nums text-base font-bold text-emerald-700 dark:text-emerald-400">
+                      {formatMoney(acc.currentBalance ?? acc.initialBalance, acc.currency)}
+                    </span>
+                  </div>
+                  {acc.initialBalance > 0 && acc.currentBalance !== acc.initialBalance && (
+                    <div className="flex items-baseline justify-between text-[11px] text-slate-400">
+                      <span>Saldo inicial</span>
+                      <span className="tabular-nums">
+                        {formatMoney(acc.initialBalance, acc.currency)}
+                      </span>
+                    </div>
+                  )}
+                </>
+              ) : (
+                <div className="flex items-baseline justify-between">
+                  <span className="text-xs text-slate-500">Saldo inicial</span>
+                  <span className="tabular-nums text-base font-bold text-slate-900 dark:text-white">
+                    {formatMoney(acc.initialBalance, acc.currency)}
+                  </span>
+                </div>
+              )}
             </div>
           </div>
         ))}
@@ -652,6 +701,31 @@ export default function AccountsPage() {
             {savingEdit ? 'Guardando...' : 'Guardar cambios'}
           </button>
         </form>
+      </ResponsiveModal>
+
+      {/* Transfer Between Own Accounts Modal */}
+      <ResponsiveModal
+        open={transferOpen}
+        title="Transferir entre cuentas"
+        subtitle="Misma moneda o intercambio de divisas con comisión opcional"
+        onClose={() => setTransferOpen(false)}
+      >
+        <QuickTransferForm
+          accounts={accounts}
+          rates={rates}
+          onSuccess={async ({ feeAmount }) => {
+            setTransferOpen(false);
+            await invalidateAfterAccountChange(queryClient);
+            if (feeAmount > 0) {
+              await invalidateAfterCategoryChange(queryClient);
+            }
+            toast.success(
+              feeAmount > 0
+                ? 'Transferencia y comisión registradas con éxito.'
+                : 'Transferencia registrada con éxito.',
+            );
+          }}
+        />
       </ResponsiveModal>
 
       <TransactionDetailModal

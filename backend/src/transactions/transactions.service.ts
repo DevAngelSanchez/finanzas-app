@@ -1,8 +1,9 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
-import { Currency, Prisma, RateSource, TransactionType } from '@prisma/client';
+import { CategoryType, Currency, Prisma, RateSource, TransactionType } from '@prisma/client';
 import { ExchangeRatesService } from '../exchange-rates/exchange-rates.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { CreateTransactionDto } from './dto/create-transaction.dto';
+import { CreateTransferDto } from './dto/create-transfer.dto';
 
 export interface TransactionFilters {
   type?: TransactionType;
@@ -67,6 +68,7 @@ export class TransactionsService {
       },
       include: {
         account: true,
+        destinationAccount: true,
         contact: true,
         category: true,
         items: true,
@@ -74,6 +76,120 @@ export class TransactionsService {
     });
 
     return this.serializeTransaction(created);
+  }
+
+  async createTransfer(userId: string, dto: CreateTransferDto) {
+    if (dto.fromAccountId === dto.toAccountId) {
+      throw new BadRequestException('La cuenta origen y destino deben ser diferentes.');
+    }
+
+    const [fromAccount, toAccount] = await Promise.all([
+      this.prisma.account.findFirst({
+        where: { id: dto.fromAccountId, userId, isActive: true },
+      }),
+      this.prisma.account.findFirst({
+        where: { id: dto.toAccountId, userId, isActive: true },
+      }),
+    ]);
+
+    if (!fromAccount || !toAccount) {
+      throw new NotFoundException('Una de las cuentas seleccionadas no existe o está inactiva.');
+    }
+
+    const txDate = dto.transactionDate ? new Date(dto.transactionDate) : new Date();
+    const conversion = await this.resolveHistoricalConversion(
+      dto.amount,
+      fromAccount.currency,
+      txDate,
+    );
+
+    let destinationAmount = dto.amount;
+    if (fromAccount.currency !== toAccount.currency) {
+      if (dto.destinationAmount && dto.destinationAmount > 0) {
+        destinationAmount = this.round2(dto.destinationAmount);
+      } else if (toAccount.currency === Currency.VES) {
+        destinationAmount = conversion.amountVes;
+      } else if (toAccount.currency === Currency.USD || toAccount.currency === Currency.USDT) {
+        destinationAmount = conversion.amountUsd;
+      } else {
+        const eurRate = await this.exchangeRatesService.getRateForDate(
+          Currency.EUR,
+          txDate,
+          RateSource.BCV_EUR,
+        );
+        destinationAmount = eurRate ? this.round2(conversion.amountVes / eurRate) : conversion.amountUsd;
+      }
+    }
+
+    const defaultDesc =
+      dto.description?.trim() || `Transferencia ${fromAccount.name} → ${toAccount.name}`;
+
+    const transfer = await this.prisma.transaction.create({
+      data: {
+        userId,
+        type: TransactionType.TRANSFER,
+        originalAmount: dto.amount,
+        originalCurrency: fromAccount.currency,
+        destinationAccountId: toAccount.id,
+        destinationAmount,
+        destinationCurrency: toAccount.currency,
+        exchangeRateUsed: conversion.exchangeRateUsed,
+        rateSource: conversion.rateSource,
+        amountUsd: conversion.amountUsd,
+        amountVes: conversion.amountVes,
+        transactionDate: txDate,
+        description: defaultDesc,
+        reference: dto.reference?.trim() || null,
+        accountId: fromAccount.id,
+      },
+      include: {
+        account: true,
+        destinationAccount: true,
+        contact: true,
+        category: true,
+        items: true,
+      },
+    });
+
+    let feeTransaction: ReturnType<TransactionsService['serializeTransaction']> | null = null;
+    const fee = this.round2(dto.feeAmount ?? 0);
+
+    if (fee > 0) {
+      let feeCategory = await this.prisma.category.findFirst({
+        where: {
+          userId,
+          type: CategoryType.EXPENSE,
+          name: { equals: 'Comisiones', mode: 'insensitive' },
+        },
+      });
+
+      if (!feeCategory) {
+        feeCategory = await this.prisma.category.create({
+          data: {
+            userId,
+            name: 'Comisiones',
+            type: CategoryType.EXPENSE,
+            color: '#64748b',
+          },
+        });
+      }
+
+      feeTransaction = await this.create(userId, {
+        type: TransactionType.EXPENSE,
+        originalAmount: fee,
+        originalCurrency: fromAccount.currency,
+        transactionDate: txDate.toISOString(),
+        description: `Comisión bancaria — ${fromAccount.name} → ${toAccount.name}`,
+        reference: dto.reference?.trim() || undefined,
+        accountId: fromAccount.id,
+        categoryId: feeCategory.id,
+      });
+    }
+
+    return {
+      transfer: this.serializeTransaction(transfer),
+      feeTransaction,
+    };
   }
 
   async findAll(userId: string, filters: TransactionFilters = {}) {
@@ -86,7 +202,11 @@ export class TransactionsService {
       ...(filters.type ? { type: filters.type } : {}),
       ...(filters.categoryId ? { categoryId: filters.categoryId } : {}),
       ...(filters.contactId ? { contactId: filters.contactId } : {}),
-      ...(filters.accountId ? { accountId: filters.accountId } : {}),
+      ...(filters.accountId
+        ? {
+            OR: [{ accountId: filters.accountId }, { destinationAccountId: filters.accountId }],
+          }
+        : {}),
       ...(filters.currency ? { originalCurrency: filters.currency } : {}),
       ...(filters.from || filters.to
         ? {
@@ -114,6 +234,7 @@ export class TransactionsService {
         where,
         include: {
           account: true,
+          destinationAccount: true,
           contact: true,
           category: true,
           items: true,
@@ -233,6 +354,7 @@ export class TransactionsService {
       where: { id, userId },
       include: {
         account: true,
+        destinationAccount: true,
         contact: true,
         category: true,
         items: true,
@@ -443,6 +565,7 @@ export class TransactionsService {
   private serializeTransaction<
     T extends {
       originalAmount: unknown;
+      destinationAmount?: unknown;
       exchangeRateUsed: unknown;
       amountUsd: unknown;
       amountVes: unknown;
@@ -452,6 +575,9 @@ export class TransactionsService {
     return {
       ...tx,
       originalAmount: Number(tx.originalAmount),
+      ...(tx.destinationAmount !== undefined && tx.destinationAmount !== null
+        ? { destinationAmount: Number(tx.destinationAmount) }
+        : { destinationAmount: null }),
       exchangeRateUsed: Number(tx.exchangeRateUsed),
       amountUsd: Number(tx.amountUsd),
       amountVes: Number(tx.amountVes),

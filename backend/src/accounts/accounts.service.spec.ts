@@ -13,6 +13,7 @@ describe('AccountsService', () => {
       update: jest.Mock;
     };
     transaction: {
+      findMany: jest.Mock;
       deleteMany: jest.Mock;
     };
   };
@@ -26,6 +27,7 @@ describe('AccountsService', () => {
         update: jest.fn(),
       },
       transaction: {
+        findMany: jest.fn().mockResolvedValue([]),
         deleteMany: jest.fn(),
       },
     };
@@ -49,6 +51,7 @@ describe('AccountsService', () => {
 
     expect(result).toHaveLength(1);
     expect(result[0].initialBalance).toBe(125.5);
+    expect(result[0].currentBalance).toBe(125.5);
   });
 
   it('creates an account with trimmed name', async () => {

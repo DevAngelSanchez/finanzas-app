@@ -101,6 +101,7 @@ export async function invalidateAfterTransactionChange(qc: QueryClient) {
     qc.invalidateQueries({ queryKey: ['transactions'] }),
     qc.invalidateQueries({ queryKey: ['analytics'] }),
     qc.invalidateQueries({ queryKey: ['contacts'] }),
+    qc.invalidateQueries({ queryKey: ['accounts'] }),
   ]);
 }
 

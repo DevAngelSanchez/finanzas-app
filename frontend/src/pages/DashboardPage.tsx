@@ -1,8 +1,9 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
-import { ArrowRight, Camera, Plus, RefreshCw, TrendingDown, TrendingUp } from 'lucide-react';
+import { ArrowLeftRight, ArrowRight, Camera, Plus, RefreshCw, TrendingDown, TrendingUp } from 'lucide-react';
 import QuickTransactionForm from '../components/QuickTransactionForm';
+import QuickTransferForm from '../components/QuickTransferForm';
 import ResponsiveModal from '../components/ResponsiveModal';
 import TransactionDetailModal from '../components/TransactionDetailModal';
 import { useAuth } from '../context/AuthContext';
@@ -10,6 +11,8 @@ import { useToast } from '../context/ToastContext';
 import { apiRequest } from '../lib/api';
 import { formatMoney } from '../lib/currency';
 import {
+  invalidateAfterAccountChange,
+  invalidateAfterCategoryChange,
   invalidateAfterRateChange,
   invalidateAfterTransactionChange,
   useAccountsQuery,
@@ -44,6 +47,7 @@ export default function DashboardPage() {
 
   const [syncing, setSyncing] = useState(false);
   const [newTxOpen, setNewTxOpen] = useState(false);
+  const [modalMode, setModalMode] = useState<'tx' | 'transfer'>('tx');
   const [selectedTx, setSelectedTx] = useState<Transaction | null>(null);
 
   const schedule = scheduleRaw.slice(0, 5);
@@ -325,23 +329,34 @@ export default function DashboardPage() {
                 >
                   <div className="min-w-0">
                     <p className="truncate font-semibold text-slate-800 dark:text-slate-100">
-                      {tx.description || (tx.type === 'INCOME' ? 'Ingreso' : 'Gasto')}
+                      {tx.description ||
+                        (tx.type === 'TRANSFER'
+                          ? 'Transferencia'
+                          : tx.type === 'INCOME'
+                            ? 'Ingreso'
+                            : 'Gasto')}
                     </p>
                     <p className="truncate text-xs text-slate-500">
                       {tx.transactionDate.slice(0, 10)}
-                      {tx.account ? ` · ${tx.type === 'INCOME' ? 'En' : 'De'} ${tx.account.name}` : ''}
+                      {tx.type === 'TRANSFER' && tx.account && tx.destinationAccount
+                        ? ` · ${tx.account.name} → ${tx.destinationAccount.name}`
+                        : tx.account
+                          ? ` · ${tx.type === 'INCOME' ? 'En' : 'De'} ${tx.account.name}`
+                          : ''}
                       {tx.contact ? ` · ${tx.contact.name}` : ''}
                     </p>
                   </div>
                   <div className="tabular-nums shrink-0 text-right">
                     <p
                       className={`font-bold ${
-                        tx.type === 'INCOME'
-                          ? 'text-emerald-700 dark:text-emerald-400'
-                          : 'text-rose-600 dark:text-rose-400'
+                        tx.type === 'TRANSFER'
+                          ? 'text-sky-600 dark:text-sky-400'
+                          : tx.type === 'INCOME'
+                            ? 'text-emerald-700 dark:text-emerald-400'
+                            : 'text-rose-600 dark:text-rose-400'
                       }`}
                     >
-                      {tx.type === 'INCOME' ? '+' : '-'}
+                      {tx.type === 'TRANSFER' ? '⇄ ' : tx.type === 'INCOME' ? '+' : '-'}
                       {formatMoney(tx.amountUsd, 'USD')}
                     </p>
                     <p className="text-[11px] text-slate-500">{formatMoney(tx.amountVes, 'VES')}</p>
@@ -512,24 +527,72 @@ export default function DashboardPage() {
         onDelete={handleDeleteTx}
       />
 
-      {/* Quick Transaction Modal (Animated Mobile Sheet + Desktop Modal) */}
+      {/* Quick Transaction / Transfer Modal */}
       <ResponsiveModal
         open={newTxOpen}
-        title="Registrar movimiento"
+        title={modalMode === 'transfer' ? 'Transferir entre cuentas' : 'Registrar movimiento'}
         onClose={() => setNewTxOpen(false)}
       >
-        <QuickTransactionForm
-          accounts={accounts}
-          categories={categories}
-          contacts={contacts}
-          rates={rates}
-          autoFocusAmount
-          onSuccess={async () => {
-            setNewTxOpen(false);
-            await invalidateAfterTransactionChange(queryClient);
-            toast.success('Movimiento registrado con éxito.');
-          }}
-        />
+        {accounts.length >= 2 && (
+          <div className="neu-inset mb-4 grid grid-cols-2 rounded-2xl p-1 text-xs">
+            <button
+              type="button"
+              onClick={() => setModalMode('tx')}
+              className={`rounded-xl py-2 font-semibold transition ${
+                modalMode === 'tx'
+                  ? 'neu-card-sm text-slate-900 dark:text-white'
+                  : 'text-slate-500'
+              }`}
+            >
+              Gasto / Ingreso
+            </button>
+            <button
+              type="button"
+              onClick={() => setModalMode('transfer')}
+              className={`inline-flex items-center justify-center gap-1.5 rounded-xl py-2 font-semibold transition ${
+                modalMode === 'transfer'
+                  ? 'neu-card-sm text-sky-600 dark:text-sky-400'
+                  : 'text-slate-500'
+              }`}
+            >
+              <ArrowLeftRight className="h-3.5 w-3.5" />
+              Transferir
+            </button>
+          </div>
+        )}
+
+        {modalMode === 'transfer' ? (
+          <QuickTransferForm
+            accounts={accounts}
+            rates={rates}
+            onSuccess={async ({ feeAmount }) => {
+              setNewTxOpen(false);
+              setModalMode('tx');
+              await invalidateAfterAccountChange(queryClient);
+              if (feeAmount > 0) {
+                await invalidateAfterCategoryChange(queryClient);
+              }
+              toast.success(
+                feeAmount > 0
+                  ? 'Transferencia y comisión registradas con éxito.'
+                  : 'Transferencia registrada con éxito.',
+              );
+            }}
+          />
+        ) : (
+          <QuickTransactionForm
+            accounts={accounts}
+            categories={categories}
+            contacts={contacts}
+            rates={rates}
+            autoFocusAmount
+            onSuccess={async () => {
+              setNewTxOpen(false);
+              await invalidateAfterAccountChange(queryClient);
+              toast.success('Movimiento registrado con éxito.');
+            }}
+          />
+        )}
       </ResponsiveModal>
     </div>
   );

@@ -24,6 +24,7 @@ export interface Account {
   type: AccountType;
   currency: Currency;
   initialBalance: number;
+  currentBalance?: number;
   bankCode?: string | null;
   bankName?: string | null;
   accountLast4?: string | null;
@@ -82,6 +83,8 @@ export interface Transaction {
   type: TransactionType;
   originalAmount: number;
   originalCurrency: Currency;
+  destinationAmount?: number | null;
+  destinationCurrency?: Currency | null;
   exchangeRateUsed: number;
   rateSource: RateSource;
   amountUsd: number;
@@ -92,6 +95,7 @@ export interface Transaction {
   receiptId?: string | null;
   createdViaAi: boolean;
   account?: Account | null;
+  destinationAccount?: Account | null;
   contact?: Contact | null;
   category?: Category | null;
   items?: TransactionItem[];

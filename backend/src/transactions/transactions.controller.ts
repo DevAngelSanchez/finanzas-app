@@ -4,6 +4,7 @@ import { Currency, TransactionType } from '@prisma/client';
 import { AuthUser, CurrentUser } from '../auth/decorators/current-user.decorator';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { CreateTransactionDto } from './dto/create-transaction.dto';
+import { CreateTransferDto } from './dto/create-transfer.dto';
 import { TransactionsService } from './transactions.service';
 
 @ApiTags('Transactions')
@@ -69,6 +70,14 @@ export class TransactionsController {
   @ApiOperation({ summary: 'Registrar gasto o ingreso con anclaje histórico USD / Bs.' })
   create(@CurrentUser() user: AuthUser, @Body() dto: CreateTransactionDto) {
     return this.transactionsService.create(user.userId, dto);
+  }
+
+  @Post('transfer')
+  @ApiOperation({
+    summary: 'Transferir dinero entre cuentas propias (misma o distinta moneda) con comisión bancaria opcional',
+  })
+  createTransfer(@CurrentUser() user: AuthUser, @Body() dto: CreateTransferDto) {
+    return this.transactionsService.createTransfer(user.userId, dto);
   }
 
   @Delete(':id')

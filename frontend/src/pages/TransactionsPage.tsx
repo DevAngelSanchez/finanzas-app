@@ -1,16 +1,19 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
-import { Download, Eye, Plus, Search, SlidersHorizontal, Trash2, Wallet, X } from 'lucide-react';
+import { ArrowLeftRight, Download, Eye, Plus, Search, SlidersHorizontal, Trash2, Wallet, X } from 'lucide-react';
 import ConfirmModal from '../components/ConfirmModal';
 import MobileSheet from '../components/MobileSheet';
 import QuickTransactionForm from '../components/QuickTransactionForm';
+import QuickTransferForm from '../components/QuickTransferForm';
+import ResponsiveModal from '../components/ResponsiveModal';
 import { useToast } from '../context/ToastContext';
 import { API_URL, apiRequest, getStoredToken } from '../lib/api';
 import { buildTransactionsCsv, downloadCsv } from '../lib/csv';
 import { formatMoney } from '../lib/currency';
 import {
-  invalidateAfterTransactionChange,
+  invalidateAfterAccountChange,
+  invalidateAfterCategoryChange,
   useAccountsQuery,
   useCategoriesQuery,
   useContactsQuery,
@@ -29,6 +32,7 @@ export default function TransactionsPage() {
   const [receiptBlobUrl, setReceiptBlobUrl] = useState<string | null>(null);
 
   const [mobileNewOpen, setMobileNewOpen] = useState(() => searchParams.get('new') === '1');
+  const [transferOpen, setTransferOpen] = useState(false);
   const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
   const [showDesktopForm, setShowDesktopForm] = useState(true);
 
@@ -102,7 +106,7 @@ export default function TransactionsPage() {
     await apiRequest(`/transactions/${deletingTx.id}`, { method: 'DELETE' });
     if (selectedTx?.id === deletingTx.id) setSelectedTx(null);
     setDeletingTx(null);
-    await invalidateAfterTransactionChange(queryClient);
+    await invalidateAfterAccountChange(queryClient);
     toast.success('Movimiento eliminado correctamente.');
   };
 
@@ -137,6 +141,16 @@ export default function TransactionsPage() {
           </p>
         </div>
         <div className="flex flex-wrap gap-3">
+          {accounts.length >= 2 && (
+            <button
+              type="button"
+              onClick={() => setTransferOpen(true)}
+              className="neu-btn inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-sm font-semibold text-sky-700 dark:text-sky-400"
+            >
+              <ArrowLeftRight className="h-4 w-4" />
+              Transferir
+            </button>
+          )}
           <button
             onClick={handleExportCsv}
             disabled={!response?.data.length}
@@ -204,6 +218,16 @@ export default function TransactionsPage() {
             <SlidersHorizontal className="h-4 w-4" />
             {activeFiltersCount > 0 ? activeFiltersCount : 'Filtros'}
           </button>
+          {accounts.length >= 2 && (
+            <button
+              type="button"
+              onClick={() => setTransferOpen(true)}
+              aria-label="Transferir entre cuentas"
+              className="neu-btn flex h-10 items-center justify-center rounded-xl px-2.5 text-sky-700 dark:text-sky-400"
+            >
+              <ArrowLeftRight className="h-4 w-4" />
+            </button>
+          )}
           <button
             type="button"
             onClick={() => setMobileNewOpen(true)}
@@ -225,6 +249,7 @@ export default function TransactionsPage() {
                 <option value="">Todos los tipos</option>
                 <option value="EXPENSE">Gastos</option>
                 <option value="INCOME">Ingresos</option>
+                <option value="TRANSFER">Transferencias</option>
               </select>
               <select
                 value={filterCurrency}
@@ -340,7 +365,7 @@ export default function TransactionsPage() {
             contacts={contacts}
             rates={rates}
             onSuccess={async () => {
-              await invalidateAfterTransactionChange(queryClient);
+              await invalidateAfterAccountChange(queryClient);
               toast.success('Movimiento registrado con éxito.');
             }}
           />
@@ -367,6 +392,7 @@ export default function TransactionsPage() {
           <option value="">Todos los tipos</option>
           <option value="EXPENSE">Gastos</option>
           <option value="INCOME">Ingresos</option>
+          <option value="TRANSFER">Transferencias</option>
         </select>
         <select
           value={filterCurrency}
@@ -431,7 +457,12 @@ export default function TransactionsPage() {
               <div className="min-w-0 flex-1">
                 <div className="flex items-center gap-1.5">
                   <p className="truncate text-sm font-semibold text-slate-800 dark:text-white">
-                    {tx.description || (tx.type === 'INCOME' ? 'Ingreso' : 'Gasto')}
+                    {tx.description ||
+                      (tx.type === 'TRANSFER'
+                        ? 'Transferencia'
+                        : tx.type === 'INCOME'
+                          ? 'Ingreso'
+                          : 'Gasto')}
                   </p>
                   {tx.createdViaAi && (
                     <span className="neu-inset-sm shrink-0 rounded-md px-1.5 py-0.5 text-[10px] font-bold text-slate-600 dark:text-slate-300">
@@ -441,6 +472,9 @@ export default function TransactionsPage() {
                 </div>
                 <p className="mt-0.5 truncate text-xs text-slate-500">
                   {tx.transactionDate.slice(0, 10)}
+                  {tx.type === 'TRANSFER' && tx.account && tx.destinationAccount
+                    ? ` · ${tx.account.name} → ${tx.destinationAccount.name}`
+                    : ''}
                   {tx.contact ? ` · ${tx.contact.name}` : ''}
                   {tx.category ? ` · ${tx.category.name}` : ''}
                 </p>
@@ -449,12 +483,14 @@ export default function TransactionsPage() {
               <div className="tabular-nums shrink-0 text-right">
                 <p
                   className={`text-sm font-bold ${
-                    tx.type === 'INCOME'
-                      ? 'text-emerald-700 dark:text-emerald-400'
-                      : 'text-rose-600 dark:text-rose-400'
+                    tx.type === 'TRANSFER'
+                      ? 'text-sky-600 dark:text-sky-400'
+                      : tx.type === 'INCOME'
+                        ? 'text-emerald-700 dark:text-emerald-400'
+                        : 'text-rose-600 dark:text-rose-400'
                   }`}
                 >
-                  {tx.type === 'INCOME' ? '+' : '-'}
+                  {tx.type === 'TRANSFER' ? '⇄ ' : tx.type === 'INCOME' ? '+' : '-'}
                   {formatMoney(tx.amountUsd, 'USD')}
                 </p>
                 <p className="text-[11px] text-slate-500">{formatMoney(tx.amountVes, 'VES')}</p>
@@ -519,28 +555,38 @@ export default function TransactionsPage() {
                     </td>
                     <td className="px-4 py-3 text-xs text-slate-500">
                       <p className="font-medium text-slate-700 dark:text-slate-200">
-                        {tx.category?.name || 'Sin categoría'}
+                        {tx.type === 'TRANSFER'
+                          ? 'Transferencia propia'
+                          : tx.category?.name || 'Sin categoría'}
                       </p>
-                      <p>{tx.account?.name || 'Sin cuenta'}</p>
+                      <p>
+                        {tx.type === 'TRANSFER' && tx.account && tx.destinationAccount
+                          ? `${tx.account.name} → ${tx.destinationAccount.name}`
+                          : tx.account?.name || 'Sin cuenta'}
+                      </p>
                     </td>
                     <td className="tabular-nums whitespace-nowrap px-4 py-3 text-right">
                       <span
                         className={
-                          tx.type === 'INCOME'
-                            ? 'font-semibold text-emerald-700 dark:text-emerald-400'
-                            : 'font-semibold text-rose-600 dark:text-rose-400'
+                          tx.type === 'TRANSFER'
+                            ? 'font-semibold text-sky-600 dark:text-sky-400'
+                            : tx.type === 'INCOME'
+                              ? 'font-semibold text-emerald-700 dark:text-emerald-400'
+                              : 'font-semibold text-rose-600 dark:text-rose-400'
                         }
                       >
-                        {tx.type === 'INCOME' ? '+' : '-'}
+                        {tx.type === 'TRANSFER' ? '⇄ ' : tx.type === 'INCOME' ? '+' : '-'}
                         {formatMoney(tx.originalAmount, tx.originalCurrency)}
                       </span>
                     </td>
                     <td className="tabular-nums whitespace-nowrap px-4 py-3 text-right">
                       <p
                         className={`text-sm font-bold ${
-                          tx.type === 'INCOME'
-                            ? 'text-emerald-700 dark:text-emerald-400'
-                            : 'text-rose-600 dark:text-rose-400'
+                          tx.type === 'TRANSFER'
+                            ? 'text-sky-600 dark:text-sky-400'
+                            : tx.type === 'INCOME'
+                              ? 'text-emerald-700 dark:text-emerald-400'
+                              : 'text-rose-600 dark:text-rose-400'
                         }`}
                       >
                         {formatMoney(tx.amountUsd, 'USD')}
@@ -695,7 +741,7 @@ export default function TransactionsPage() {
           autoFocusAmount
           onSuccess={async () => {
             setMobileNewOpen(false);
-            await invalidateAfterTransactionChange(queryClient);
+            await invalidateAfterAccountChange(queryClient);
             toast.success('Movimiento registrado con éxito.');
           }}
         />
@@ -792,6 +838,31 @@ export default function TransactionsPage() {
           </div>
         )}
       </MobileSheet>
+
+      {/* Transfer Between Own Accounts Modal */}
+      <ResponsiveModal
+        open={transferOpen}
+        title="Transferir entre cuentas"
+        subtitle="Misma moneda o intercambio de divisas con comisión opcional"
+        onClose={() => setTransferOpen(false)}
+      >
+        <QuickTransferForm
+          accounts={accounts}
+          rates={rates}
+          onSuccess={async ({ feeAmount }) => {
+            setTransferOpen(false);
+            await invalidateAfterAccountChange(queryClient);
+            if (feeAmount > 0) {
+              await invalidateAfterCategoryChange(queryClient);
+            }
+            toast.success(
+              feeAmount > 0
+                ? 'Transferencia y comisión registradas con éxito.'
+                : 'Transferencia registrada con éxito.',
+            );
+          }}
+        />
+      </ResponsiveModal>
 
       <ConfirmModal
         open={Boolean(deletingTx)}

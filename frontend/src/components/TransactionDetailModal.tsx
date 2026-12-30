@@ -45,9 +45,12 @@ export default function TransactionDetailModal({
     };
   }, [transaction]);
 
-  const accountLabel = transaction?.account
-    ? `${transaction.type === 'INCOME' ? 'En' : 'De'} ${transaction.account.name}`
-    : 'Sin cuenta enlazada';
+  const accountLabel =
+    transaction?.type === 'TRANSFER' && transaction.account && transaction.destinationAccount
+      ? `${transaction.account.name} → ${transaction.destinationAccount.name}`
+      : transaction?.account
+        ? `${transaction.type === 'INCOME' ? 'En' : 'De'} ${transaction.account.name}`
+        : 'Sin cuenta enlazada';
 
   const handleConfirmDelete = async () => {
     if (!transaction || !onDelete) return;
@@ -116,12 +119,18 @@ export default function TransactionDetailModal({
                 <p className="text-slate-500">Anclado USD</p>
                 <p
                   className={`text-base font-bold ${
-                    transaction.type === 'INCOME'
-                      ? 'text-emerald-700 dark:text-emerald-400'
-                      : 'text-rose-600 dark:text-rose-400'
+                    transaction.type === 'TRANSFER'
+                      ? 'text-sky-600 dark:text-sky-400'
+                      : transaction.type === 'INCOME'
+                        ? 'text-emerald-700 dark:text-emerald-400'
+                        : 'text-rose-600 dark:text-rose-400'
                   }`}
                 >
-                  {transaction.type === 'INCOME' ? '+' : '-'}
+                  {transaction.type === 'TRANSFER'
+                    ? '⇄ '
+                    : transaction.type === 'INCOME'
+                      ? '+'
+                      : '-'}
                   {formatMoney(transaction.amountUsd, 'USD')}
                 </p>
               </div>
@@ -132,8 +141,14 @@ export default function TransactionDetailModal({
                 </p>
               </div>
               <div className="col-span-2 text-[11px] text-slate-500">
-                Original: {formatMoney(transaction.originalAmount, transaction.originalCurrency)} ·
-                Tasa {transaction.exchangeRateUsed.toFixed(4)} ({transaction.rateSource})
+                Original: {formatMoney(transaction.originalAmount, transaction.originalCurrency)}
+                {transaction.type === 'TRANSFER' &&
+                transaction.destinationAmount &&
+                transaction.destinationCurrency &&
+                transaction.destinationCurrency !== transaction.originalCurrency
+                  ? ` → Recibido: ${formatMoney(transaction.destinationAmount, transaction.destinationCurrency)}`
+                  : ''}{' '}
+                · Tasa {transaction.exchangeRateUsed.toFixed(4)} ({transaction.rateSource})
               </div>
             </div>
 
