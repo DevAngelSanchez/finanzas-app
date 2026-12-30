@@ -433,17 +433,17 @@ describe('DebtsService', () => {
     );
     expect(prisma.debtInstallment.update).toHaveBeenNthCalledWith(
       2,
-      expect.objectContaining({
+      {
         where: { id: 'inst-2' },
-        data: expect.objectContaining({ paidAmount: 16.7, status: InstallmentStatus.PAID }),
-      }),
+        data: { paidAmount: 16.7, status: InstallmentStatus.PAID },
+      },
     );
     expect(prisma.debtInstallment.update).toHaveBeenNthCalledWith(
       3,
-      expect.objectContaining({
+      {
         where: { id: 'inst-3' },
-        data: expect.objectContaining({ paidAmount: 1.6, status: InstallmentStatus.PARTIAL }),
-      }),
+        data: { paidAmount: 1.6, status: InstallmentStatus.PARTIAL },
+      },
     );
   });
 

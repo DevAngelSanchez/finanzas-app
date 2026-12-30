@@ -544,7 +544,6 @@ export class DebtsService {
           data: {
             paidAmount: updatedPaid,
             status: updatedStatus,
-            ...(createdTxId && !nextInst.transactionId ? { transactionId: createdTxId } : {}),
           },
         });
 
