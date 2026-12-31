@@ -31,13 +31,13 @@ export default function DebtsPage() {
   const queryClient = useQueryClient();
 
   const [activeTab, setActiveTab] = useState<'list' | 'schedule'>('list');
-  const [filterDirection, setFilterDirection] = useState<string>('');
+  const [listFilter, setListFilter] = useState<'ALL' | 'I_OWE' | 'OWED_TO_ME' | 'PAID'>('ALL');
   const [mobileCreateOpen, setMobileCreateOpen] = useState(false);
   const [showDesktopForm, setShowDesktopForm] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [deletingDebtId, setDeletingDebtId] = useState<string | null>(null);
 
-  const { data: debtsRes = null } = useDebtsQuery(filterDirection);
+  const { data: debtsRes = null } = useDebtsQuery('');
   const { data: schedule = [] } = useDebtScheduleQuery();
   const { data: contacts = [] } = useContactsQuery();
   const { data: accounts = [] } = useAccountsQuery();
@@ -771,33 +771,55 @@ export default function DebtsPage() {
 
       {activeTab === 'list' ? (
         <div className="space-y-4">
-          <div className="neu-inset inline-flex rounded-2xl p-1 text-xs">
-            {[
-              { value: '', label: 'Todos' },
-              { value: 'I_OWE', label: 'Lo que debo' },
-              { value: 'OWED_TO_ME', label: 'Me deben' },
-            ].map((item) => (
-              <button
-                key={item.value}
-                onClick={() => setFilterDirection(item.value)}
-                className={`rounded-xl px-3.5 py-1.5 font-semibold ${
-                  filterDirection === item.value
-                    ? 'neu-card-sm text-slate-900 dark:text-white'
-                    : 'text-slate-500'
-                }`}
-              >
-                {item.label}
-              </button>
-            ))}
-          </div>
+          {(() => {
+            const allDebts = debtsRes?.data ?? [];
+            const paidCount = allDebts.filter((d) => d.status === 'PAID').length;
+            const filteredDebts = allDebts.filter((d) => {
+              if (listFilter === 'PAID') return d.status === 'PAID';
+              if (d.status === 'PAID') return false;
+              if (listFilter === 'I_OWE') return d.direction === 'I_OWE';
+              if (listFilter === 'OWED_TO_ME') return d.direction === 'OWED_TO_ME';
+              return true;
+            });
 
-          <div className="grid gap-5 lg:grid-cols-2">
-            {!debtsRes || debtsRes.data.length === 0 ? (
-              <p className="neu-inset col-span-full rounded-2xl p-8 text-center text-xs text-slate-500">
-                No hay préstamos ni deudas registrados.
-              </p>
-            ) : (
-              debtsRes.data.map((debt) => (
+            return (
+              <>
+                <div className="neu-inset flex flex-wrap gap-1 rounded-2xl p-1 text-xs sm:inline-flex">
+                  {(
+                    [
+                      { value: 'ALL', label: 'Todos' },
+                      { value: 'I_OWE', label: 'Lo que debo' },
+                      { value: 'OWED_TO_ME', label: 'Me deben' },
+                      {
+                        value: 'PAID',
+                        label: paidCount > 0 ? `Pagados (${paidCount})` : 'Pagados',
+                      },
+                    ] as const
+                  ).map((item) => (
+                    <button
+                      key={item.value}
+                      type="button"
+                      onClick={() => setListFilter(item.value)}
+                      className={`flex-1 rounded-xl px-3 py-1.5 font-semibold whitespace-nowrap sm:flex-none ${
+                        listFilter === item.value
+                          ? 'neu-card-sm text-slate-900 dark:text-white'
+                          : 'text-slate-500'
+                      }`}
+                    >
+                      {item.label}
+                    </button>
+                  ))}
+                </div>
+
+                <div className="grid gap-5 lg:grid-cols-2">
+                  {filteredDebts.length === 0 ? (
+                    <p className="neu-inset col-span-full rounded-2xl p-8 text-center text-xs text-slate-500">
+                      {listFilter === 'PAID'
+                        ? 'Aún no tienes deudas ni préstamos pagados.'
+                        : 'No hay préstamos ni deudas pendientes en esta vista.'}
+                    </p>
+                  ) : (
+                    filteredDebts.map((debt) => (
                 <div key={debt.id} className="neu-card min-w-0 space-y-4 rounded-3xl p-5">
                   <div className="space-y-3">
                     {/* Top row: badges + actions */}
@@ -920,12 +942,15 @@ export default function DebtsPage() {
                           )}
                         </div>
                       </div>
-                    ))}
+                      ))}
+                    </div>
                   </div>
+                ))
+              )}
                 </div>
-              ))
-            )}
-          </div>
+              </>
+            );
+          })()}
         </div>
       ) : (
         <>
