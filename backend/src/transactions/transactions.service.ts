@@ -26,7 +26,7 @@ export class TransactionsService {
   ) {}
 
   async create(userId: string, dto: CreateTransactionDto) {
-    const txDate = dto.transactionDate ? new Date(dto.transactionDate) : new Date();
+    const txDate = this.normalizeTransactionDate(dto.transactionDate);
     const conversion = await this.resolveHistoricalConversion(
       dto.originalAmount,
       dto.originalCurrency,
@@ -143,7 +143,7 @@ export class TransactionsService {
       throw new NotFoundException('Una de las cuentas seleccionadas no existe o está inactiva.');
     }
 
-    const txDate = dto.transactionDate ? new Date(dto.transactionDate) : new Date();
+    const txDate = this.normalizeTransactionDate(dto.transactionDate);
     const conversion = await this.resolveHistoricalConversion(
       dto.amount,
       fromAccount.currency,
@@ -458,8 +458,17 @@ export class TransactionsService {
         ? this.round2((netUsdChange / Math.abs(baselineUsd)) * 100)
         : 0;
 
+    const sortedRows = [...rows].sort((a, b) => {
+      const dayA = a.transactionDate.toISOString().slice(0, 10);
+      const dayB = b.transactionDate.toISOString().slice(0, 10);
+      if (dayA !== dayB) return dayB.localeCompare(dayA);
+      const createdA = a.createdAt ? new Date(a.createdAt).getTime() : 0;
+      const createdB = b.createdAt ? new Date(b.createdAt).getTime() : 0;
+      return createdB - createdA;
+    });
+
     return {
-      data: rows.map((row) => this.serializeTransaction(row)),
+      data: sortedRows.map((row) => this.serializeTransaction(row)),
       total,
       page,
       limit,
@@ -692,6 +701,19 @@ export class TransactionsService {
       amountUsd,
       amountVes,
     };
+  }
+
+  private normalizeTransactionDate(raw?: string): Date {
+    const dateStr = raw?.trim()
+      ? raw.trim().slice(0, 10)
+      : new Date().toISOString().slice(0, 10);
+    if (/^\d{4}-\d{2}-\d{2}$/.test(dateStr)) {
+      return new Date(`${dateStr}T12:00:00.000Z`);
+    }
+    const parsed = new Date(raw as string);
+    return Number.isNaN(parsed.getTime())
+      ? new Date(`${new Date().toISOString().slice(0, 10)}T12:00:00.000Z`)
+      : parsed;
   }
 
   private round2(value: number): number {

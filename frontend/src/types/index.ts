@@ -186,6 +186,8 @@ export interface DebtInstallment {
   expectedAmount: number;
   paidAmount: number;
   remainingAmount: number;
+  debtRemainingAmount?: number;
+  allowOverpayment?: boolean;
   status: InstallmentStatus;
   transactionId?: string | null;
 }
@@ -199,10 +201,12 @@ export interface DebtLoan {
   status: DebtStatus;
   startDate: string;
   dueDate: string | null;
+  allowOverpayment?: boolean;
   notes?: string | null;
   contact: Contact;
   totalPaid: number;
   remainingAmount: number;
+  creditBalance?: number;
   progressPercent: number;
   installments: DebtInstallment[];
 }
@@ -224,6 +228,8 @@ export interface ScheduleItem {
   expectedAmount: number;
   paidAmount: number;
   remainingAmount: number;
+  debtRemainingAmount?: number;
+  allowOverpayment?: boolean;
   status: InstallmentStatus;
   currency: Currency;
   direction: DebtDirection;

@@ -29,6 +29,7 @@ export default function QuickDebtForm({
   const [contactId, setContactId] = useState('');
   const [installmentsCount, setInstallmentsCount] = useState(1);
   const [notes, setNotes] = useState('');
+  const [allowOverpayment, setAllowOverpayment] = useState(false);
 
   // Progressive disclosure
   const [showMore, setShowMore] = useState(false);
@@ -68,11 +69,13 @@ export default function QuickDebtForm({
           dueDate: dueDate || undefined,
           installmentsCount,
           frequency,
+          allowOverpayment,
           notes: notes.trim() || undefined,
         }),
       });
       setAmount('');
       setNotes('');
+      setAllowOverpayment(false);
       setInstallmentsCount(1);
       setDueDate('');
       setShowMore(false);
@@ -201,6 +204,17 @@ export default function QuickDebtForm({
         placeholder="Concepto breve (ej. Préstamo teléfono)..."
         className="neu-input h-11 w-full rounded-xl px-3.5 text-sm"
       />
+
+      {/* Optional allow overpayment / credit balance */}
+      <label className="flex cursor-pointer items-center gap-2.5 rounded-xl px-1 py-0.5 text-xs text-slate-600 dark:text-slate-300">
+        <input
+          type="checkbox"
+          checked={allowOverpayment}
+          onChange={(e) => setAllowOverpayment(e.target.checked)}
+          className="h-4 w-4 rounded accent-slate-800 dark:accent-slate-200"
+        />
+        <span>Permitir pagar de más y dejar saldo a favor (opcional)</span>
+      </label>
 
       {/* Collapsible Advanced Schedule Details */}
       <div>
